@@ -109,7 +109,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 .wrap.tall{max-height:72vh;overflow:auto}
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
-.cross{color:#ff3b3b;font-weight:900}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
+.cross{color:#ff3b3b;font-weight:900}.ar{font-style:normal;font-size:.7em;margin-left:.3rem}.ar.up{color:#4be08a}.ar.dn{color:#ff5b4b}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -142,6 +142,7 @@ async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/me
    await loadStats();await loadOrders();await loadTrain();loadSP()}}catch(e){err=String(e.message)}}
 async function loadOrders(){ORD={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const o=await all('orders','*','created_at.desc','kind=eq.lineup&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);o.forEach(r=>(ORD[r.team_id]=ORD[r.team_id]||[]).push(r))}
+const trAr=(pid,k)=>trArrow(EVO,pid,k,refDate);
 let TRO={},EVO=[],TPL={},tmsg='',terr='',tbusy=false;
 const attrL=a=>ATL[a]||a.charAt(0)+a.slice(1).toLowerCase().replace('_',' ');
 const ATL={AGILITE:'Agilité',EQUILIBRE:'Équilibre',RECUPERATION:'Récupération',RESISTANCE:'Résistance',DEFENSE:'Défense',DECISION:'Décision',SANG_FROID:'Sang-froid',REFLEXES:'Réflexes',ARRET:'Arrêt',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',FRAGILITE:'Fragilité',PERCEPTION:'Perception',INSPIRATION:'Inspiration'};
@@ -248,28 +249,41 @@ const potRate=pot=>.55+.9*Math.pow(pot/100,1.4);          /* 40→.8 · 70→1.2
 const ceilOf=(p,a,mean)=>potOf(p)+Math.max(-12,Math.min(18,.8*((p.s[a]||50)-mean)));
 const stp=(cur,ceil)=>Math.max(0,Math.min(1,(ceil-cur)/18));   /* ralentit près du plafond */
 const KNAT_UP=.4,KNAT_DN=2.3;  /* pts/an à |g|=1 */
-const TR_INT={demi:{l:'Demi-intensité',x:.5,xp:.55,c:5},normal:{l:'Normale',x:1,xp:1,c:12},intense:{l:'Intense',x:1.5,xp:1.35,c:22},double:{l:'Double intensité',x:2,xp:1.6,c:36}};
+const TR_INT={demi:{l:'Demi-intensité',xp:.55,c:2},normal:{l:'Normale',xp:1,c:5},intense:{l:'Intense',xp:1.35,c:9},double:{l:'Double intensité',xp:1.6,c:15}};
 const trI=k=>TR_INT[k]||TR_INT[k==='leger'?'demi':'normal'];
+const TR_REST={repos:{l:'Repos complet',g:.5},recup:{l:'Récupération active',g:.28}};
 const TR_AX={equilibre:{l:'Équilibré'},phy:{l:'Physique'},tec:{l:'Technique'},men:{l:'Mental'},gar:{l:'Gardien'},
  att:{l:'Attaque',a:['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','VITESSE','AGILITE','DECISION','SANG_FROID']},
  def:{l:'Défense',a:['PLAQUAGE','DEFENSE','INTERCEPTION','FORCE','RESISTANCE','PERCEPTION','DISCIPLINE']}};
+const TR_DAYS=5;
 const TR_BASE=.5;             /* pts par cycle pour un attribut visé (g=1, pot moyen) */
-function trNorm(pl){pl=pl||{};const f={};Object.entries(pl.focus||{}).forEach(([id,v])=>{if(Array.isArray(v)){if(v[0])f[id]={a:v[0],int:'normal'}}else if(v&&v.a)f[id]={a:v.a,int:TR_INT[v.int]?v.int:'normal'}});
- return {axis:TR_AX[pl.axis]?pl.axis:'equilibre',int:TR_INT[pl.int]?pl.int:(pl.int==='leger'?'demi':'normal'),focus:f}}
-/* stimulus d'entraînement d'un joueur : {attr: s} ; en = énergie avant la séance (la fatigue réduit l'efficacité) */
-function trStim(p,plan,en){const pl=trNorm(plan),it=trI(pl.int),o={},eff=en==null?1:.6+.4*Math.max(0,Math.min(100,en))/100,ax=pl.axis,A=TR_AX[ax].a;
- const attrs=Object.keys(TR_GRP).filter(a=>p.s[a]!=null);
- attrs.forEach(a=>{const g=TR_GRP[a];let w=ax==='equilibre'?.35:A?(A.includes(a)?1:.1):(g===ax?1:.12);
-  if(g==='gar')w=p.role==='Gardien'?Math.max(w,.5):(ax==='gar'?.1:.05);
-  o[a]=w});
- const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;
- Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*it.xp*eff);
- const f=pl.focus[p.id];if(f&&o[f.a]!=null)o[f.a]+=2.2*trI(f.int).xp*eff;
+function trNormSlot(s){s=s||{};const f={};Object.entries(s.focus||{}).forEach(([id,v])=>{if(Array.isArray(v)){if(v[0])f[id]={a:v[0],int:'normal'}}else if(v&&v.a&&(TR_REST[v.a]||TR_GRP[v.a]))f[id]={a:v.a,int:TR_INT[v.int]?v.int:'normal'}});
+ return {axis:TR_AX[s.axis]||TR_REST[s.axis]?s.axis:'equilibre',int:TR_INT[s.int]?s.int:(s.int==='leger'?'demi':'normal'),focus:f}}
+/* un plan = 5 jours (slots) ; l'ancien format (1 slot) est recopié sur les 5 jours */
+function trNorm(pl){pl=pl||{};const sl=Array.isArray(pl.slots)?pl.slots:null,one=sl?null:trNormSlot(pl);
+ return {slots:Array.from({length:TR_DAYS},(_,i)=>sl?trNormSlot(sl[i]):JSON.parse(JSON.stringify(one)))}}
+function trSlotStim(p,slot,eff,teamTrain,ind){const o={},ax=slot.axis,A=(TR_AX[ax]||{}).a,attrs=Object.keys(TR_GRP).filter(a=>p.s[a]!=null);
+ if(teamTrain){attrs.forEach(a=>{const g=TR_GRP[a];let w=ax==='equilibre'?.35:A?(A.includes(a)?1:.1):(g===ax?1:.12);
+  if(g==='gar')w=p.role==='Gardien'?Math.max(w,.5):(ax==='gar'?.1:.05);o[a]=w});
+  const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*trI(slot.int).xp*eff/TR_DAYS)}
+ if(ind&&p.s[ind.a]!=null)o[ind.a]=(o[ind.a]||0)+.5*trI(ind.int).xp*eff;
  return o}
-/* fatigue (points d'énergie perdus) et risque de blessure d'une semaine d'entraînement */
-function trCost(p,plan){const pl=trNorm(plan),f=pl.focus[p.id],c=trI(pl.int).c+(f?trI(f.int).c*.4:0);return Math.round(c*(1.25-((p.s.ENDURANCE??50)/250)))}
-function trRisk(p,plan,en){const c=trCost(p,plan),e=(en==null?100:en)-c,low=e<40?1+(40-Math.max(0,e))/20:1,fr=Math.max(.5,(p.s.FRAGILITE??50)/50);return Math.min(.4,Math.pow(c/100,1.6)*.35*fr*low)}
+/* simule la semaine d'un joueur : XP, énergie jour par jour, risque de blessure */
+function trWeek(p,plan,en0){const pl=trNorm(plan),k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500),endF=1.25-((p.s.ENDURANCE??50)/250),fr=Math.max(.5,(p.s.FRAGILITE??50)/50);
+ let e=en0==null?100:en0,risk=0;const stim={},trail=[];
+ pl.slots.forEach(sl=>{const ind=sl.focus[p.id],indRest=ind&&TR_REST[ind.a]?ind.a:null,indTrain=ind&&!TR_REST[ind.a]?ind:null,teamRest=TR_REST[sl.axis]?sl.axis:null;
+  const teamTrain=!indRest&&!teamRest,rest=indRest||(teamRest&&!indTrain?teamRest:null);
+  const eff=.6+.4*Math.max(0,Math.min(100,e))/100,c=((teamTrain?trI(sl.int).c:0)+(indTrain&&!indRest?trI(ind.int).c*(teamTrain?.5:1):0))*endF;
+  const s=trSlotStim(p,sl,eff,teamTrain,indRest?null:indTrain);Object.keys(s).forEach(a=>stim[a]=(stim[a]||0)+s[a]);
+  e=Math.max(0,e-c);if(rest)e+=TR_REST[rest].g*(100-e);
+  if(c>0)risk+=Math.pow(c/25,1.6)*.08*fr*(e<40?1+(40-e)/20:1);
+  e=100-(100-e)*Math.exp(-k);trail.push(Math.round(e))});
+ return {stim,enEnd:e,trail,risk:Math.min(.5,risk)}}
 const trRiskL=r=>r<.02?'faible':r<.06?'modéré':r<.12?'élevé':'très élevé';
+/* flèche d'évolution récente (21 jours) d'un attribut, d'après le journal */
+function trArrow(list,pid,k,ref){if(!ref)return '';const lim=new Date(ref+'T12:00:00');lim.setDate(lim.getDate()-21);const L=lim.toISOString().slice(0,10);let n=0;
+ (list||[]).forEach(e=>{if(e.pid===pid&&e.a===k&&e.date>=L&&e.date<=ref)n+=e.t-e.f});if(!n)return '';
+ const good=(n>0)!==(k==='FRAGILITE');return `<i class="ar ${good?'up':'dn'}" title="${n>0?'+':''}${n} récemment">${n>0?'▲':'▼'}</i>`}
 /* stimulus d'un match à partir de la ligne de stats (st) : {attr: s}, mn = minutes */
 const TR_MS=2.2;
 function matchStim(st,len){len=len||40;const f=Math.min(1,(st.mn!=null?st.mn:len*.7)/len),o={};
@@ -385,7 +399,7 @@ try{document.addEventListener('keydown',ev=>{if(ev.key==='Escape')fiHide()})}cat
 const fv=v=>v===''||v==null||v==='-'?'':esc(v);
 function fichePlayer(id){const p=U.players.find(x=>x.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';
  const d=refDate,c=mk(p,d),x=p.x||{},m=morAt(p,d),en=enAt(p,d),s=k=>p.s[k]??'',t=D.teams.find(z=>z.id===p.team);
- const row=(k)=>`<div class="fr2"><span>${lbl(k)}</span><b${heatStyle(s(k),k==='FRAGILITE')}>${s(k)===''?'–':s(k)}</b></div>`;
+ const row=(k)=>`<div class="fr2"><span>${lbl(k)}</span><b${heatStyle(s(k),k==='FRAGILITE')}>${s(k)===''?'–':s(k)}</b>${typeof trAr==='function'?trAr(p.id,k):''}</div>`;
  const grp=(ti,ks,extra='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${extra}</div>`;
  const mntRow=`<div class="fr2"><span>Mental (calculé)</span><b${heatStyle(Math.round(c.mnt))}>${Math.round(c.mnt)}</b></div>`;
  const tile=(l,v,tt)=>`<div class="ft" title="${esc(tt||'')}"><span>${l}</span><b${heatStyle(Math.round(v))}>${Math.round(v)}</b></div>`;
@@ -556,31 +570,36 @@ function vContracts(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.leng
   return `<section class="card"><h2>${esc(tn(id))} · contrats</h2><div class="wrap"><table><tr><th>Joueur</th><th class="c">Salaire</th><th class="c">Durée</th><th class="c">Restant</th><th>Clause</th><th>Option</th></tr>
   ${ps.map(p=>{const c=U.contract[p.id]||{};return `<tr><td><b>${esc(p.name)}</b></td><td class="c">${esc(c.SALAIRE??'–')}</td><td class="c">${esc(c.DUREE_CONTRAT??'–')}</td><td class="c">${esc(c.RESTANT_CONTRAT??'–')}</td><td>${esc(c.CLAUSE??'')}</td><td>${esc(c.OPTION??'')}</td></tr>`}).join('')}</table></div>
   ${U.notes[id]?`<h3 style="margin-top:1rem">Notes de l’équipe</h3><p style="white-space:pre-wrap">${esc(U.notes[id])}</p>`:''}</section>`}).join('')}
+let TDAY={};const dayI=tid=>TDAY[tid]||0;
 function tpGet(tid){if(!TPL[tid]){const o=TRO[tid];TPL[tid]=trNorm(o&&o.status==='pending'?o.payload:null)}return TPL[tid]}
-function tpFocus(tid,pid,a){const w=tpGet(tid);if(a)w.focus[pid]={a,int:(w.focus[pid]||{}).int||'normal'};else delete w.focus[pid];tmsg='';terr='';draw()}
-function tpInt(tid,pid,i){const w=tpGet(tid);if(w.focus[pid])w.focus[pid].int=i;tmsg='';draw()}
-async function tpSave(tid){tbusy=true;tmsg='';terr='';draw();try{const w=tpGet(tid),payload={axis:w.axis,int:w.int,focus:w.focus},ex=TRO[tid]&&TRO[tid].status==='pending'?TRO[tid]:null;
+const tpDay=(tid,i)=>{TDAY[tid]=i;draw()};
+const tpTeam=(tid,k,v)=>{tpGet(tid).slots[dayI(tid)][k]=v;tmsg='';draw()};
+const tpCopy=tid=>{const w=tpGet(tid),s=w.slots[dayI(tid)];w.slots.forEach(z=>{z.axis=s.axis;z.int=s.int});tmsg='';draw()};
+function tpFocus(tid,pid,a){const f=tpGet(tid).slots[dayI(tid)].focus;if(a)f[pid]={a,int:(f[pid]||{}).int||'normal'};else delete f[pid];tmsg='';terr='';draw()}
+function tpInt(tid,pid,i){const f=tpGet(tid).slots[dayI(tid)].focus;if(f[pid])f[pid].int=i;tmsg='';draw()}
+async function tpSave(tid){tbusy=true;tmsg='';terr='';draw();try{const payload={slots:tpGet(tid).slots},ex=TRO[tid]&&TRO[tid].status==='pending'?TRO[tid]:null;
   if(ex)await send('PATCH','/rest/v1/orders?id=eq.'+ex.id,{payload,updated_at:new Date().toISOString()});else await send('POST','/rest/v1/orders',{team_id:tid,kind:'training',payload});
   delete TPL[tid];await loadTrain();tmsg='Plan d’entraînement enregistré. Il sera appliqué au prochain cycle lancé par le MJ ; tu peux le modifier d’ici là.'}catch(x){terr=String(x.message)}tbusy=false;draw()}
 const CROSS='<span class="cross" title="Blessé">✚</span>';
 const evChip=e=>e.src==='age'?`<span class="chg">🎂 ${e.t} ans</span>`:e.src==='retraite'?'<span class="chg dn">Retraite</span>':e.src==='blessure'?`<span class="chg dn">${CROSS} ${e.t} j</span>`:`<span class="chg ${(e.t>e.f)!==(e.a==='FRAGILITE')?'up':'dn'}" title="${attrL(e.a)} ${e.f} → ${e.t}">${AB[e.a]||e.a} ${e.t>e.f?'+':'−'}${Math.abs(e.t-e.f)}</span>`;
 const intSel=(v,fn)=>`<select onchange="${fn}">${Object.entries(TR_INT).map(([k,o])=>`<option value="${k}" ${v===k?'selected':''}>${o.l}</option>`).join('')}</select>`;
 function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
- return mt.map(id=>{const t=T(id),w=tpGet(id),o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
+ return mt.map(id=>{const t=T(id),w=tpGet(id),di=dayI(id),sl=w.slots[di],o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
   const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='retraite'?'r':'c'+e.cyc);(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
   const rows=Object.values(grp).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,50);
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · entraînement</h2></div>
-  <p class="hint">Le plan s’applique pour une semaine, quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
+  <p class="hint">Le plan couvre 5 jours (une semaine d’entraînement) et s’applique quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
   ${pend?'<p class="ok">Un plan est en attente ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore le modifier.</p>':'<p class="hint">Aucun plan en attente : sans plan, l’équipe ne s’entraîne pas au prochain cycle.</p>'}
-  <div class="row" style="margin:.6rem 0"><label>Entraînement d’équipe · axe<select onchange="tpGet('${esc(id)}').axis=this.value;tmsg='';draw()">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${w.axis===k?'selected':''}>${a.l}</option>`).join('')}</select></label>
-  <label>Intensité${intSel(w.int,`tpGet('${esc(id)}').int=this.value;tmsg='';draw()`)}</label></div>
-  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Ciblage individuel</th><th>Intensité</th><th>Fatigue prévue</th><th>Risque</th></tr>
-  ${ps.map(p=>{const f=w.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),cost=trCost(p,w);
+  <div class="tabs">${w.slots.map((z,i)=>`<button class="${i===di?'on':''}" onclick="tpDay('${esc(id)}',${i})">Jour ${i+1} · ${((TR_AX[z.axis]||TR_REST[z.axis]).l).replace('Récupération active','Récup.').replace('Repos complet','Repos')}</button>`).join('')}</div>
+  <div class="row" style="margin:.6rem 0"><label>Jour ${di+1} · équipe<select onchange="tpTeam('${esc(id)}','axis',this.value)"><optgroup label="Entraînement">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup></select></label>
+  ${TR_REST[sl.axis]?'':`<label>Intensité${intSel(sl.int,`tpTeam('${esc(id)}','int',this.value)`)}</label>`}<button onclick="tpCopy('${esc(id)}')">Copier sur les 5 jours</button></div>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Individuel · jour ${di+1}</th><th>Intensité</th><th>Fin J${di+1}</th><th>Fin de semaine</th><th>Risque</th></tr>
+  ${ps.map(p=>{const f=sl.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),W=b?null:trWeek(p,w,en);
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b> ${b?CROSS:''}</td><td>${esc(p.age||'')}</td><td${heatStyle(en)}>${en}%</td>
-   <td><select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option>${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</select></td>
-   <td>${f?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
-   <td>${b?'–':'−'+cost+' → '+Math.max(0,en-cost)+'%'}</td><td>${b?'–':trRiskL(trRisk(p,w,en))}</td></tr>`}).join('')}</table></div>
-  <p class="hint">« Fatigue prévue » = énergie perdue par la séance ; l’énergie remonte ensuite jusqu’au match selon la récupération du joueur.</p>
+   <td><select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,o])=>`<option value="${k}" ${f&&f.a===k?'selected':''}>${o.l}</option>`).join('')}</optgroup><optgroup label="Entraînement ciblé">${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</optgroup></select></td>
+   <td>${f&&!TR_REST[f.a]?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
+   <td${W?heatStyle(W.trail[di]):''}>${W?W.trail[di]+'%':'–'}</td><td${W?heatStyle(Math.round(W.enEnd)):''}>${W?Math.round(W.enEnd)+'%':'–'}</td><td>${W?trRiskL(W.risk):'–'}</td></tr>`}).join('')}</table></div>
+  <p class="hint">Le plan compte 5 jours d’entraînement. Chaque jour, l’équipe choisit un axe (ou du repos) et tu peux cibler un joueur sur une stat ou lui faire faire du repos / de la récupération active pour qu’il arrive frais au prochain match. « Fin de semaine » = énergie estimée à l’issue des 5 jours.</p>
   ${terr?`<p class="err"><b>${esc(terr)}</b></p>`:''}${tmsg?`<p class="ok"><b>${esc(tmsg)}</b></p>`:''}
   <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
   <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
