@@ -105,6 +105,10 @@ tr.out td{opacity:.55}
 main{max-width:none;padding:1.4rem clamp(.6rem,1.2vw,1.4rem) 3rem}
 header{padding-left:clamp(.6rem,1.2vw,1.4rem);padding-right:clamp(.6rem,1.2vw,1.4rem)}
 .login{max-width:420px}
+ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log li{padding:.25rem 0;border-bottom:1px solid rgba(27,52,70,.8);font-weight:500}ul.log li.g{font-weight:700;color:var(--a)}
+.wrap.tall{max-height:72vh;overflow:auto}
+.sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
+.pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -319,6 +323,68 @@ function fichePlayer(id){const p=U.players.find(x=>x.id===id);if(!p)return '<p c
   <div class="fb"><div><h4>Profil</h4><p class="hint">Tempérament : ${esc(p.temp||'–')}<br>Spécialités : ${esc(p.spec||'–')}</p>${ct?`<h4>Contrat</h4><div class="fss">${ct}</div>`:''}${hist?`<h4>Historique du moral</h4><ul class="fl">${hist}</ul>`:''}</div>
   <div><h4>Statistiques · saison en cours (S${cur}) · ${phName(fph)}</h4><div class="fss">${carC}</div></div><div><h4>Statistiques · toutes saisons · ${phName(fph)}</h4><div class="fss">${car}</div>${last?`<h4>Derniers matchs</h4><ul class="fl">${last}</ul>`:''}</div></div>
   <div class="fz"><button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
+const bp1=pp=>{const e=Object.entries(pp||{}).sort((a,b)=>b[1][1]-a[1][1])[0];return e?[e[0],e[1][1],e[1][0]]:['','','']};
+const COLS=[['Joueur',p=>p.name],['Équipe',p=>p.team],['MJ',p=>p.mj],['Buts',p=>p.b],['Passes déc.',p=>p.pd],['Tirs',p=>p.t],['Tirs cadrés',p=>p.tc],['% cadrés',p=>pn(p.tc,p.t)],['Contres',p=>p.bk],['Arrêts',p=>p.ar],['Tirs subis',p=>p.tf],['% arrêts',p=>pn(p.ar,p.tf)],['Passes tentées',p=>p.p],['Passes réussies',p=>p.pr],['% passes',p=>pn(p.pr,p.p)],['Pertes de balle',p=>p.pl],['Interceptions',p=>p.it],['Plaquages tentés',p=>p.pqt],['Plaquages réussis',p=>p.pq],['% plaquages',p=>pn(p.pq,p.pqt)],['Blitz tentés',p=>p.blt],['Blitz réussis',p=>p.bl],['% blitz',p=>pn(p.bl,p.blt)],['Dribbles tentés',p=>p.drt],['Dribbles réussis',p=>p.dr],['% dribbles',p=>pn(p.dr,p.drt)],['Courses',p=>p.co],['Mètres',p=>p.m],['Partenaire n°1',p=>bp1(p.pp)[0]],['Passes réussies avec lui',p=>bp1(p.pp)[1]],['Passes tentées avec lui',p=>bp1(p.pp)[2]],['% avec lui',p=>pn(bp1(p.pp)[1],bp1(p.pp)[2])]];
+const tot=arr=>{const o={};FS.forEach(f=>o[f]=arr.reduce((s,x)=>s+(x[f]||0),0));return o};
+function synT(A,B,na,nb,pa,pb){const ps=pa!=null&&pa+pb?Math.round(1000*pa/(pa+pb))/10:null;A.ps=ps;B.ps=ps==null?null:Math.round((100-ps)*10)/10;
+ const v=(x,u='')=>x===''||x==null?'–':x+u,P=(a,b)=>x=>v(pn(x[a],x[b]),'%');
+ const f=[['Possession',x=>v(x.ps,'%')],['Buts',x=>x.b],['Tirs',x=>x.t],['Tirs cadrés',x=>x.tc],['% cadrés',P('tc','t')],['Tirs contrés (défense)',x=>x.bk],['Arrêts du gardien',x=>x.ar],['Tirs subis',x=>x.tf],['% arrêts',P('ar','tf')],['Passes tentées',x=>x.p],['Passes réussies',x=>x.pr],['% passes',P('pr','p')],['Pertes de balle',x=>x.pl],['Interceptions',x=>x.it],['Plaquages tentés',x=>x.pqt],['Plaquages réussis',x=>x.pq],['% plaquages',P('pq','pqt')],['Blitz tentés',x=>x.blt],['Blitz réussis',x=>x.bl],['% blitz',P('bl','blt')],['Dribbles tentés',x=>x.drt],['Dribbles réussis',x=>x.dr],['% dribbles',P('dr','drt')],['Courses',x=>x.co],['Mètres courus',x=>x.m]];
+ return `<div class="wrap"><table class="sy"><tr><th>Synthèse</th><th class="tA">${esc(na)}</th><th class="tB">${esc(nb)}</th></tr>${f.map(([l,g])=>`<tr><td>${l}</td><td>${g(A)}</td><td>${g(B)}</td></tr>`).join('')}</table></div>`}
+/* ---------- Stats publiques ---------- */
+let SP=null,sTab='j',sSea=null,sPh='rs',sTm='',sQ='',ssk=3,ssd=-1,sAvg=false,tsk=1,tsd=-1;
+async function loadSP(){if(SP)return;SP=[];try{SP=await all('stat_players','*','id')}catch(e){D.err='Statistiques indisponibles : '+e.message}draw()}
+const pctC=c=>/^%/.test(c[0]),cntC=i=>i>=3&&i<=27&&!pctC(COLS[i]);
+const spRows=()=>(SP||[]).filter(r=>(sSea==='all'||r.season===+sSea)&&(sPh==='all'||r.phase===sPh)&&(!sTm||r.team_id===sTm));
+function aggPlayers(){const m={};spRows().sort((a,b)=>a.season-b.season).forEach(r=>{const o=m[r.player_id]||(m[r.player_id]={name:r.name,team:'',tid:'',mj:0,pp:{},...Object.fromEntries(FS.map(f=>[f,0]))});o.name=r.name;o.team=tn(r.team_id);o.tid=r.team_id;o.mj+=r.mj;FS.forEach(f=>o[f]+=(r.stats||{})[f]||0);Object.entries((r.stats||{}).pp||{}).forEach(([n,v])=>{const q=o.pp[n]||(o.pp[n]=[0,0]);q[0]+=v[0];q[1]+=v[1]})});
+ return Object.values(m).filter(p=>!sQ||norm(p.name+' '+p.team).includes(norm(sQ)))}
+const valC=(i,p)=>{let v=COLS[i][1](p);if(sAvg&&cntC(i)&&p.mj&&typeof v==='number')v=Math.round(10*v/p.mj)/10;return v}
+function vStatsHead(){const ss=[...new Set([...(SP||[]).map(r=>r.season),...D.matches.map(m=>m.season)])].sort((a,b)=>a-b);if(sSea==null)sSea=ss.length?String(ss[ss.length-1]):'all';
+ return `<section class="card"><div class="row"><h2 style="margin:0">Statistiques de la ligue</h2>
+ <label>Saison<select onchange="sSea=this.value;draw()"><option value="all" ${sSea==='all'?'selected':''}>Toutes les saisons</option>${ss.map(x=>`<option value="${x}" ${String(x)===String(sSea)?'selected':''}>Saison ${x}</option>`).join('')}</select></label>
+ <label>Phase<select onchange="sPh=this.value;draw()">${[['rs','Saison régulière'],['po','PlayOffs'],['all','Tout']].map(([k,l])=>`<option value="${k}" ${sPh===k?'selected':''}>${l}</option>`).join('')}</select></label>
+ ${sTab==='j'?`<label>Équipe<select onchange="sTm=this.value;draw()"><option value="">Toutes</option>${D.teams.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(t=>`<option value="${esc(t.id)}" ${t.id===sTm?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><input placeholder="Rechercher un joueur…" value="${esc(sQ)}" onchange="sQ=this.value;draw()" style="align-self:flex-end">`:''}
+ <label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" ${sAvg?'checked':''} onchange="sAvg=this.checked;draw()">Moyennes par match</label></div>
+ <div class="tabs" style="margin-top:.8rem"><button class="${sTab==='j'?'on':''}" onclick="sTab='j';draw()">Joueurs</button><button class="${sTab==='e'?'on':''}" onclick="sTab='e';draw()">Équipes</button></div>`}
+function vStatsP(){const rows=aggPlayers(),sc=ssk;
+ rows.sort((x,y)=>{const a=valC(sc,x),b=valC(sc,y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return 0;if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||x.name.localeCompare(y.name))*ssd});
+ return vStatsHead()+`<p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. ${sAvg?'Valeurs par match joué.':'Cumuls sur la période choisie.'}</p>
+ <div class="wrap tall"><table class="pt sk"><tr>${COLS.map((c,i)=>`<th class="${i===0?'nm':''}" onclick="ssd=(ssk===${i}?-ssd:(${i}<2?1:-1));ssk=${i};draw()">${esc(c[0])}${ssk===i?(ssd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ ${rows.map(p=>`<tr>${COLS.map((c,i)=>{const v=valC(i,p);let h=v===''||v==null?'–':esc(v)+(pctC(c)?'%':'');if(i===0)h=`<b>${h}</b>`;if(i===1)h=dot(p.tid)+h;return `<td class="${i===0?'nm':''}">${h}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${COLS.length}" class="hint">Aucune statistique pour cette sélection.</td></tr>`}</table></div></section>`}
+function teamStats(){const ids=D.teams.map(t=>t.id),out=[];
+ ids.forEach(id=>{const rs=spRows().filter(r=>r.team_id===id&&1);const o={id,name:tn(id),...Object.fromEntries(FS.map(f=>[f,0]))};(SP||[]).filter(r=>r.team_id===id&&(sSea==='all'||r.season===+sSea)&&(sPh==='all'||r.phase===sPh)).forEach(r=>FS.forEach(f=>o[f]+=(r.stats||{})[f]||0));
+  const R=bilan(id,sSea==='all'?null:+sSea,sPh);o.j=R.j;o.v=R.v;o.d=R.d;o.bp=R.bp;o.bc=R.bc;out.push(o)});return out}
+const TC=[['Équipe',o=>o.name],['J',o=>o.j],['V',o=>o.v],['D',o=>o.d],['% victoires',o=>o.j?pctf(o.v,o.j):''],['BP',o=>o.bp],['BC',o=>o.bc],['Diff.',o=>o.bp-o.bc],
+ ['Tirs',o=>o.t],['Tirs cadrés',o=>o.tc],['% cadrés',o=>pn(o.tc,o.t)],['Contres',o=>o.bk],['Arrêts',o=>o.ar],['% arrêts',o=>pn(o.ar,o.tf)],['Passes tentées',o=>o.p],['Passes réussies',o=>o.pr],['% passes',o=>pn(o.pr,o.p)],['Pertes de balle',o=>o.pl],['Interceptions',o=>o.it],['Plaquages réussis',o=>o.pq],['% plaquages',o=>pn(o.pq,o.pqt)],['Blitz réussis',o=>o.bl],['% blitz',o=>pn(o.bl,o.blt)],['Dribbles réussis',o=>o.dr],['% dribbles',o=>pn(o.dr,o.drt)],['Courses',o=>o.co],['Mètres',o=>o.m]];
+const tpct=c=>/^%/.test(c[0]),tcnt=i=>(i>=5&&i<=7)||(i>=8&&!tpct(TC[i]));
+function vStatsT(){const rows=teamStats().filter(o=>o.j||o.t),tv=(i,o)=>{let v=TC[i][1](o);if(sAvg&&tcnt(i)&&o.j&&typeof v==='number')v=Math.round(10*v/o.j)/10;return v};
+ rows.sort((x,y)=>{const a=tv(tsk,x),b=tv(tsk,y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return 0;if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr');return q*tsd});
+ return vStatsHead()+`<p class="hint">Cumuls des joueurs de chaque équipe sur la période choisie. ${sAvg?'Valeurs par match joué.':''}</p><div class="wrap tall"><table class="pt sk"><tr>${TC.map((c,i)=>`<th class="${i===0?'nm':''}" onclick="tsd=(tsk===${i}?-tsd:(${i}===0?1:-1));tsk=${i};draw()">${esc(c[0])}${tsk===i?(tsd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ ${rows.map(o=>`<tr>${TC.map((c,i)=>{const v=tv(i,o);let h=v===''||v==null?'–':esc(v)+(tpct(c)?'%':'');if(i===0)h=dot(o.id)+`<b>${h}</b>`;return `<td class="${i===0?'nm':''}">${h}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${TC.length}" class="hint">Aucune statistique pour cette sélection.</td></tr>`}</table></div></section>`}
+function vStats(){if(SP==null){loadSP();return `<section class="card"><p class="hint">Chargement des statistiques…</p></section>`}if(sSea==null){const ss=[...new Set([...SP.map(r=>r.season),...D.matches.map(m=>m.season)])].sort((a,b)=>a-b);sSea=ss.length?String(ss[ss.length-1]):'all'}return sTab==='e'?vStatsT():vStatsP()}
+/* ---------- Archives (coach) ---------- */
+let AO={},AD={},afS='all',afP='all';
+async function openArch(id,open){AO[id]=open;if(open&&!AD[id]){AD[id]={loading:true};try{const mine=myTeams().filter(t=>isRole('coach',t)),q=mine.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
+  const [ln,rp,st]=await Promise.all([get('/rest/v1/match_lines?select=player_id,team_id,stats&match_id=eq.'+encodeURIComponent(id)),get('/rest/v1/match_report?select=data&match_id=eq.'+encodeURIComponent(id)),get('/rest/v1/match_stats?select=player_id,team_id,stats&match_id=eq.'+encodeURIComponent(id)+'&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[])]);
+  AD[id]={lines:ln.map(r=>({...r.stats,id:r.player_id,tid:r.team_id})),rep:(rp[0]||{}).data||{},own:st.map(r=>({...r.stats,id:r.player_id,tid:r.team_id}))}}catch(e){AD[id]={err:String(e.message)}}}draw()}
+const AF=COLS.slice(3,28);
+function archBody(m){const d=AD[m.id];if(!d||d.loading)return '<p class="hint">Chargement…</p>';if(d.err)return `<p class="err">${esc(d.err)}</p>`;
+ const r=d.rep||{},A_=d.lines.filter(x=>x.tid===m.team_a),B_=d.lines.filter(x=>x.tid===m.team_b),na=tn(m.team_a),nb=tn(m.team_b);
+ const tbl=(arr,tid)=>`<h4 style="margin:.9rem 0 .3rem">${dot(tid)}${esc(tn(tid))} · statistiques du match</h4><div class="wrap"><table class="pt sk"><tr><th class="nm">Joueur</th>${AF.map(c=>`<th>${esc(c[0])}</th>`).join('')}</tr>${arr.map(p=>`<tr><td class="nm"><b>${esc(p.name)}</b></td>${AF.map(c=>{const v=c[1]({...p,mj:1});return `<td>${v===''||v==null?'–':esc(v)+(pctC(c)?'%':'')}</td>`}).join('')}</tr>`).join('')||'<tr><td class="hint">Aucune ligne.</td></tr>'}</table></div>`;
+ const own=d.own.filter(x=>x.mor0!=null);
+ return `${r.tacs?`<p class="hint">Tactiques : ${esc(na)} · ${esc(r.tacs[0])} — ${esc(nb)} · ${esc(r.tacs[1])}${r.poss?` · Possession : ${r.poss.join(' / ')}`:''}</p>`:''}
+ ${(r.inj||[]).length?`<p class="err">Blessés : ${r.inj.map(i=>`${esc(i.name)} (${esc(i.team)}, ${esc(i.sev)}, retour le ${fmt(i.until)})`).join(' · ')}</p>`:''}
+ ${synT(tot(A_),tot(B_),na,nb,r.poss?r.poss[0]:null,r.poss?r.poss[1]:null)}
+ ${tbl(A_,m.team_a)}${tbl(B_,m.team_b)}
+ ${own.length?`<h4 style="margin:.9rem 0 .3rem">Moral et énergie de tes joueurs</h4><div class="wrap"><table><tr><th>Joueur</th><th>Moral (avant → après)</th><th>Énergie (début → fin)</th></tr>${own.map(x=>`<tr><td>${esc(x.name)}</td><td>${mArrow(x.mor0)} ${x.mor0} → ${mArrow(x.mor1)} ${x.mor1}</td><td>${x.en0}% → ${x.en1}%</td></tr>`).join('')}</table></div>`:''}
+ <details style="margin-top:.8rem"><summary><b>Déroulé du match</b></summary><ul class="log">${(r.log||[]).map(t=>`<li class="${/BUT/.test(t)?'g':''}">${esc(t)}</li>`).join('')}</ul></details>`}
+function vArchives(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
+ const ms=D.matches.filter(m=>mt.includes(m.team_a)||mt.includes(m.team_b)),ss=[...new Set(ms.map(m=>m.season))].sort((a,b)=>b-a);
+ const list=ms.filter(m=>(afS==='all'||m.season===+afS)&&(afP==='all'||(afP==='po')===(m.num>=100))).sort((a,b)=>b.season-a.season||b.num-a.num);
+ return `<section class="card"><div class="row"><h2 style="margin:0">Archives des matchs</h2><label>Saison<select onchange="afS=this.value;draw()"><option value="all">Toutes</option>${ss.map(x=>`<option value="${x}" ${String(x)===afS?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label>Phase<select onchange="afP=this.value;draw()">${[['all','Tout'],['rs','Saison régulière'],['po','PlayOffs']].map(([k,l])=>`<option value="${k}" ${afP===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+ <p class="hint">Les matchs de ton équipe : synthèse, statistiques de tes joueurs et de l’adversaire, déroulé. Tu ne vois que les matchs de ton équipe.</p>
+ ${list.map(m=>`<details class="card" ${AO[m.id]?'open':''} ontoggle="if(this.open!==!!AO['${esc(m.id)}'])openArch('${esc(m.id)}',this.open)"><summary><b>S${m.season} · ${m.num>=100?'PlayOffs':'Match'} ${m.num}</b> · ${esc(tn(m.team_a))} <b>${m.score_a} – ${m.score_b}</b> ${esc(tn(m.team_b))}${m.pen_a!=null?` (TAB ${m.pen_a}-${m.pen_b})`:''}${m.played_on?' · '+fmt(m.played_on):''}</summary>${AO[m.id]?archBody(m):''}</details>`).join('')||'<p class="hint">Aucun match joué pour l’instant.</p>'}</section>`}
+
 const FI={pin:false,t:null};
 let refDate=new Date().toISOString().slice(0,10),sk='team',sd=1,fq='',ARCH=[];
 const curSeason=()=>Math.max(1,...D.matches.map(m=>m.season));
@@ -381,14 +447,14 @@ function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
 /* ---------- rendu ---------- */
-function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes']];
- if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
+function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes'],['stats','Stats']];
+ if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition'],['archives','Archives']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
+ else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,archives:vArchives,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
