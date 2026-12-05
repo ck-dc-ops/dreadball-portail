@@ -272,7 +272,7 @@ function trSlotStim(p,slot,eff,teamTrain,ind){const o={},ax=slot.axis,A=(TR_AX[a
    const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*trI(slot.int).xp*eff/TR_DAYS)}}
  if(ind&&p.s[ind.a]!=null)o[ind.a]=(o[ind.a]||0)+.5*trI(ind.int).xp*eff;
  return o}
-/* simule la semaine d'un joueur : XP, énergie jour par jour, risque de blessure */
+/* simule le plan d'un joueur : XP, énergie jour par jour, risque de blessure */
 function trWeek(p,plan,en0,inj){const pl=trNorm(plan),k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500),endF=1.25-((p.s.ENDURANCE??50)/250),fr=Math.max(.5,(p.s.FRAGILITE??50)/50);
  let e=en0==null?100:en0,risk=0;const stim={},trail=[];
  pl.slots.forEach(sl=>{const gk=p.role==='Gardien',ind=inj?null:sl.focus[p.id],indRest=ind&&TR_REST[ind.a]?ind.a:null,indTrain=ind&&!TR_REST[ind.a]?ind:null,teamRest=TR_REST[sl.axis]?sl.axis:(!gk&&sl.axis==='gar'?'recup':null);
@@ -599,18 +599,18 @@ function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.lengt
   const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='retraite'?'r':'c'+e.cyc);(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
   const rows=Object.values(grp).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,50);
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · entraînement</h2></div>
-  <p class="hint">Le plan couvre 5 jours (une semaine d’entraînement) et s’applique quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
+  <p class="hint">Le plan couvre 5 jours (un cycle d’entraînement) et s’applique quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
   ${pend?'<p class="ok">Un plan est en attente ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore le modifier.</p>':'<p class="hint">Aucun plan en attente : sans plan, l’équipe ne s’entraîne pas au prochain cycle.</p>'}
   <div class="tabs">${w.slots.map((z,i)=>`<button class="${i===di?'on':''}" onclick="tpDay('${esc(id)}',${i})">Jour ${i+1} · ${((TR_AX[z.axis]||TR_REST[z.axis]).l).replace('Récupération active','Récup.').replace('Repos complet','Repos').replace(' (les autres récupèrent)','')}</button>`).join('')}</div>
   <div class="row" style="margin:.6rem 0"><label>Jour ${di+1} · équipe<select onchange="tpTeam('${esc(id)}','axis',this.value)"><optgroup label="Entraînement">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup></select></label>
   ${TR_REST[sl.axis]?'':`<label>Intensité${intSel(sl.int,`tpTeam('${esc(id)}','int',this.value)`)}</label>`}<button onclick="tpCopy('${esc(id)}')">Copier sur les 5 jours</button></div>
-  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Individuel · jour ${di+1}</th><th>Intensité</th><th>Fin J${di+1}</th><th>Fin de semaine</th><th>Risque</th></tr>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Individuel · jour ${di+1}</th><th>Intensité</th><th>Fin J${di+1}</th><th>Fin du plan</th><th>Risque</th></tr>
   ${ps.map(p=>{const f=sl.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),W=trWeek(p,w,en,!!b);
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b> ${b?CROSS:''}</td><td>${esc(p.age||'')}</td><td${heatStyle(en)}>${en}%</td>
    <td>${b?'<span class="hint">blessé · repos</span>':`<select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,o])=>`<option value="${k}" ${f&&f.a===k?'selected':''}>${o.l}</option>`).join('')}</optgroup><optgroup label="Entraînement ciblé">${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</optgroup></select>`}</td>
    <td>${f&&!b&&!TR_REST[f.a]?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
    <td${W?heatStyle(W.trail[di]):''}>${W?W.trail[di]+'%':'–'}</td><td${W?heatStyle(Math.round(W.enEnd)):''}>${W?Math.round(W.enEnd)+'%':'–'}</td><td>${W?trRiskL(W.risk):'–'}</td></tr>`}).join('')}</table></div>
-  <p class="hint">Le plan compte 5 jours d’entraînement. Chaque jour, l’équipe choisit un axe (ou du repos) et tu peux cibler un joueur sur une stat ou lui faire faire du repos / de la récupération active pour qu’il arrive frais au prochain match. « Fin de semaine » = énergie estimée à l’issue des 5 jours.</p>
+  <p class="hint">Le plan compte 5 jours d’entraînement. Chaque jour, l’équipe choisit un axe (ou du repos) et tu peux cibler un joueur sur une stat ou lui faire faire du repos / de la récupération active pour qu’il arrive frais au prochain match. « Fin du plan » = énergie estimée à l’issue des 5 jours.</p>
   ${terr?`<p class="err"><b>${esc(terr)}</b></p>`:''}${tmsg?`<p class="ok"><b>${esc(tmsg)}</b></p>`:''}
   <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
   <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
