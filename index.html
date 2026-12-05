@@ -111,6 +111,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
 .cross{color:#ff3b3b;font-weight:900}.ar{font-style:normal;font-size:.7em;margin-left:.3rem}.ar.up{color:#4be08a}.ar.dn{color:#ff5b4b}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
+.mdc{display:flex;flex-direction:column;gap:.35rem;min-width:240px}.mdc label{display:flex;flex-direction:column;gap:.15rem;font-size:.8rem}.mdc .chk{flex-direction:row;align-items:center;gap:.4rem}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -142,7 +143,7 @@ async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/me
    U.med=[];if(isRole('medical')){try{const m=await all('medical','player_id,team_id,data','player_id');U.med=m.map(r=>({...r.data,id:r.player_id,team:r.team_id,s:r.data.s||{}}))}catch(e){}}
    if(isRole('gm')){const [c,n]=await Promise.all([all('player_contract','player_id,data','player_id'),all('team_notes','team_id,notes','team_id')]);U.contract=Object.fromEntries(c.map(r=>[r.player_id,r.data]));U.notes=Object.fromEntries(n.map(r=>[r.team_id,r.notes]))}
    U.players=U.players.map(p=>({...p,s:p.s||{},x:{...(p.x||{}),...(U.contract[p.id]||{})},...(U.state[p.id]||{})}));
-   await loadStats();await loadOrders();await loadTrain();loadSP()}}catch(e){err=String(e.message)}}
+   await loadStats();await loadOrders();await loadTrain();await loadMedOrders();loadSP()}}catch(e){err=String(e.message)}}
 async function loadOrders(){ORD={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const o=await all('orders','*','created_at.desc','kind=eq.lineup&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);o.forEach(r=>(ORD[r.team_id]=ORD[r.team_id]||[]).push(r))}
 const trAr=(pid,k)=>trArrow(EVO,pid,k,refDate);
@@ -249,10 +250,10 @@ const INJ_CAT=[
  {id:'cote_felee',n:'Côte fêlée',z:'Côtes',t:'phy',s:1,d:[8,14]},{id:'nez',n:'Nez cassé',z:'Visage',t:'phy',s:1,d:[6,12]},{id:'acromio',n:'Entorse de l’épaule',z:'Épaule',t:'phy',s:1,d:[8,15]},{id:'lumbago',n:'Lumbago',z:'Dos',t:'phy',s:1,d:[5,10]},{id:'pubalgie',n:'Pubalgie',z:'Hanche',t:'phy',s:1,d:[9,16]},{id:'entorse_gen_l',n:'Entorse bénigne du genou',z:'Genou',t:'phy',s:1,d:[8,14]},
  {id:'cotes_fract',n:'Fracture de côtes',z:'Côtes',t:'phy',s:2,d:[22,38]},{id:'clavicule',n:'Fracture de la clavicule',z:'Épaule',t:'phy',s:2,d:[25,40],seq:.06},{id:'machoire',n:'Fracture de la mâchoire',z:'Visage',t:'phy',s:2,d:[20,35]},{id:'menisque',n:'Lésion du ménisque',z:'Genou',t:'phy',s:2,d:[25,45],seq:.12},{id:'poignet_f',n:'Fracture du poignet',z:'Poignet',t:'phy',s:2,d:[22,38]},{id:'coude',n:'Luxation du coude',z:'Coude',t:'phy',s:2,d:[18,32],seq:.05},
  {id:'cotes_mult',n:'Fractures multiples des côtes (poumon touché)',z:'Thorax',t:'phy',s:3,d:[40,65],seq:.15},{id:'ischio',n:'Rupture des ischio-jambiers',z:'Cuisse',t:'phy',s:3,d:[50,80],seq:.2},{id:'rate',n:'Rupture de la rate',z:'Abdomen',t:'phy',s:3,d:[45,75],seq:.1},
- {id:'rhume',n:'Rhume',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'gastro',n:'Gastro-entérite',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'intox',n:'Intoxication alimentaire',z:'Maladie',t:'phy',v:1,s:0,d:[2,3]},
- {id:'grippe',n:'Grippe',z:'Maladie',t:'phy',v:1,s:1,d:[5,9]},{id:'angine',n:'Angine',z:'Maladie',t:'phy',v:1,s:1,d:[4,8]},{id:'bronchite',n:'Bronchite',z:'Maladie',t:'phy',v:1,s:1,d:[7,12]},
- {id:'pneumonie',n:'Pneumonie',z:'Maladie',t:'phy',v:1,s:2,d:[14,28]},{id:'mono',n:'Mononucléose',z:'Maladie',t:'phy',v:1,s:2,d:[20,40]},
- {id:'virus_grave',n:'Infection virale grave',z:'Maladie',t:'phy',v:1,s:3,d:[30,60]},
+ {id:'rhume',c:0.25,n:'Rhume',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'gastro',c:0.3,n:'Gastro-entérite',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'intox',n:'Intoxication alimentaire',z:'Maladie',t:'phy',v:1,s:0,d:[2,3]},
+ {id:'grippe',c:0.35,n:'Grippe',z:'Maladie',t:'phy',v:1,s:1,d:[5,9]},{id:'angine',c:0.25,n:'Angine',z:'Maladie',t:'phy',v:1,s:1,d:[4,8]},{id:'bronchite',c:0.2,n:'Bronchite',z:'Maladie',t:'phy',v:1,s:1,d:[7,12]},
+ {id:'pneumonie',c:0.1,n:'Pneumonie',z:'Maladie',t:'phy',v:1,s:2,d:[14,28]},{id:'mono',c:0.08,n:'Mononucléose',z:'Maladie',t:'phy',v:1,s:2,d:[20,40]},
+ {id:'virus_grave',c:0.3,n:'Infection virale grave',z:'Maladie',t:'phy',v:1,s:3,d:[30,60]},
  {id:'stress',n:'Stress de compétition',z:'Mental',t:'men',s:0,d:[4,10],m:3},{id:'confiance',n:'Perte de confiance',z:'Mental',t:'men',s:1,d:[7,18],m:6},{id:'anxiete',n:'Anxiété',z:'Mental',t:'men',s:1,d:[10,25],m:8},
  {id:'trauma_psy',n:'Choc psychologique',z:'Mental',t:'men',s:2,d:[15,35],m:10},{id:'burnout',n:'Burn-out',z:'Mental',t:'men',s:2,d:[20,45],m:12},{id:'depression',n:'Dépression',z:'Mental',t:'men',s:3,d:[40,90],m:16}];
 const SEV_N=['Légère','Moyenne','Grave','Très grave'];
@@ -264,6 +265,32 @@ const injPick=(s,t)=>{const l=INJ_CAT.filter(x=>x.s===s&&x.t===(t||'phy')&&!x.v)
 const injDays=(e,tid)=>{const f=medFx(tid),r=e.d[0]+Math.random()*(e.d[1]-e.d[0]);return Math.max(1,Math.round(r*(1-.3*(e.t==='men'?f.psy:f.soins))))};
 const MAL_KEYS=['SANG_FROID','DECISION','PERCEPTION','DISCIPLINE','INSPIRATION','LEADERSHIP'];
 const malPts=(p,d)=>p.mal&&(!d||!p.mal.until||p.mal.until>=d)?+p.mal.pts||0:0;
+
+/* ---------- Médical, partie 2 : décisions du médecin ---------- */
+const dPlus=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+/* m = multiplicateur de vitesse de guérison (1 = normal) ; slot = consomme un créneau de prise en charge */
+const TXP={repos:{l:'Repos strict',d:'Aucun entraînement, aucun match. Guérison normale.',m:()=>1},
+ soins:{l:'Soins classiques',d:'Soins courants : guérison un peu plus rapide.',m:f=>1.1+.4*f.soins},
+ reeduc:{l:'Rééducation',d:'Kiné ciblé : guérison accélérée (blessures moyennes à graves, hors tête).',m:f=>1.05+.5*f.kine,min:1,nohead:1},
+ intensif:{l:'Traitement intensif',d:'Prise en charge lourde (1 créneau) : très rapide, petit risque de rechute.',m:f=>1.3+.6*f.soins,slot:1,relapse:.04},
+ chirurgie:{l:'Chirurgie',d:'Blessures graves (1 créneau) : l’opération peut réussir (−40 % de durée) ou échouer (+25 %).',m:()=>1.15,slot:1,min:2}};
+const TXM={soutien:{l:'Soutien psychologique',d:'Suivi régulier : le trouble recule plus vite, le moral remonte.',m:f=>1.1+.5*f.psy,mor:2},
+ suivi:{l:'Suivi intensif',d:'Prise en charge lourde (1 créneau) : trouble réduit nettement, moral relevé.',m:f=>1.4+.7*f.psy,mor:5,slot:1}};
+const TXV={aucun:{l:'Aucun médicament',m:()=>1},standard:{l:'Traitement médicamenteux',m:f=>1.25+.3*f.soins},fort:{l:'Traitement renforcé',m:f=>1.5+.5*f.soins,slot:1,side:.12}};
+const PRE={repos:{l:'Repos préventif',d:'Ne s’entraîne pas ce cycle et récupère.'},kine:{l:'Séance de kiné',d:'Énergie relevée en fin de cycle (1 créneau).',slot:1}};
+const PLAY={adapt:{l:'Entraînement adapté',d:'S’entraîne à demi-régime, guérit plus lentement, petit risque d’aggravation.'},match:{l:'Apte au match',d:'Peut jouer (et s’entraîner à demi-régime) avec un malus de performance et un risque d’aggravation à chaque match.'}};
+const medStaffOk=tid=>(medFx(tid).n||0)>0;
+const medSlots=tid=>medStaffOk(tid)?1+medFx(tid).n:0;
+const medKind=(p,d)=>{if(p.inj&&p.inj.until>=d){const e=injById(p.inj.kind);return e&&e.v?'ill':'phy'}return p.mal&&p.mal.until>=d?'men':null};
+const playOK=p=>{const e=p.inj&&injById(p.inj.kind);return !!e&&!e.v&&e.s<=1&&e.z!=='Tête'};
+const txOK=(p,k)=>{const e=p.inj&&injById(p.inj.kind),t=TXP[k];return !!e&&!e.v&&!!t&&(t.min==null||e.s>=t.min)&&!(t.nohead&&e.z==='Tête')};
+const medCost=o=>(o?(((TXP[o.tx]||TXM[o.tx]||{}).slot||0)+((TXV[o.med]||{}).slot||0)+((PRE[o.pre]||{}).slot||0)):0);
+/* malus de performance d’un joueur qui joue blessé */
+const playPts=(p,d)=>{if(!p.inj||p.inj.play!=='match'||(d&&p.inj.until<=d))return 0;const e=injById(p.inj.kind);return e&&e.s>=1?8:4};
+/* le Diagnostic précise le délai de retour annoncé : exact si bon, sinon une fourchette */
+function etaTxt(p,tid,ref){const rem=Math.max(0,daysB(ref,p.inj.until)),w=Math.round(rem*.5*(1-medFx(tid).diag));if(w<1)return 'retour le '+fmt(p.inj.until);
+ return 'retour entre le '+fmt(dPlus(p.inj.until,-w))+' et le '+fmt(dPlus(p.inj.until,w))}
+/*MED-SHARED-END*/
 /*MED-END*/
 /*TRAIN-ENGINE-BEGIN*/
 const TR_GRP={};
@@ -623,9 +650,9 @@ function vLineup(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.leng
   ${applied?'<p class="ok"><b>Composition validée par le MJ.</b> Elle ne peut plus être modifiée.</p>':o?'<p class="ok">Composition envoyée ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore la modifier.</p>':'<p class="hint">Aucune composition envoyée pour ce match. Si tu n’en envoies pas, le MJ choisira.</p>'}
   <div class="row" style="margin:.6rem 0"><label>Tactique<select ${applied?'disabled':''} onchange="luGet('${esc(id)}',{season:${cur.season},n:${cur.n}}).tac=this.value;lmsg='';draw()">${Object.entries(TACN).map(([k,l])=>`<option value="${k}" ${w.tac===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
   <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Att</th><th>Pas</th><th>Déf</th><th>Gar</th><th>Moral</th><th>Énergie</th><th>Feuille de match</th></tr>
-  ${ps.map(p=>{const c=C.get(p.id),b=p.inj&&p.inj.until>refDate,en=Math.round(c.e),r=w.role[p.id]||'';
+  ${ps.map(p=>{const c=C.get(p.id),hb=p.inj&&p.inj.until>refDate,b=hb&&p.inj.play!=='match',en=Math.round(c.e),r=w.role[p.id]||'';
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role||'')}</td><td${heatStyle(Math.round(c.iT))}>${Math.round(c.iT)}</td><td${heatStyle(Math.round(c.iP))}>${Math.round(c.iP)}</td><td${heatStyle(Math.round(c.iD))}>${Math.round(c.iD)}</td><td${heatStyle(Math.round(c.iG))}>${Math.round(c.iG)}</td><td>${mArrow(c.mor)}</td><td${heatStyle(en)}>${en}%</td>
-   <td>${b?`<span class="err">Blessé jusqu’au ${fmt(p.inj.until)}</span>`:`<select ${applied?'disabled':''} onchange="luSet('${esc(id)}',${cur.season},${cur.n},'${esc(p.id)}',this.value)"><option value="">—</option><option value="T" ${r==='T'?'selected':''}>Titulaire</option><option value="S" ${r==='S'?'selected':''}>Remplaçant</option></select>`}</td></tr>`}).join('')}</table></div>
+   <td>${b?`<span class="err">Blessé · ${esc(etaTxt(p,id,refDate))}</span>`:`${hb?`<small class="err" title="Feu vert du médecin : malus de performance et risque d’aggravation">✚ apte sous réserve</small><br>`:''}<select ${applied?'disabled':''} onchange="luSet('${esc(id)}',${cur.season},${cur.n},'${esc(p.id)}',this.value)"><option value="">—</option><option value="T" ${r==='T'?'selected':''}>Titulaire</option><option value="S" ${r==='S'?'selected':''}>Remplaçant</option></select>`}</td></tr>`}).join('')}</table></div>
   <p class="hint ${e.length?'err':'ok'}">${e.length?'À corriger : '+e.join(' · '):'Feuille de match valide : 5 titulaires dont un gardien, 3 remplaçants.'} L’énergie et le moral sont calculés à la date de référence de l’onglet « Mon équipe » ; le MJ vérifie les disponibilités à la date du match.</p>
   ${lerr?`<p class="err"><b>${esc(lerr)}</b></p>`:''}${lmsg?`<p class="ok"><b>${esc(lmsg)}</b></p>`:''}
   ${applied?'':`<button class="pri" ${lbusy||e.length?'disabled':''} onclick="luSave('${esc(id)}',${cur.season},${cur.n})">${lbusy?'Envoi…':o?'Mettre à jour la composition':'Envoyer la composition'}</button>`}</section>`}).join('')}
@@ -658,7 +685,7 @@ function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.lengt
   ${rec?trRecapHtml(w,ps,{lab:attrL,esc,inj:p=>!!(p.inj&&p.inj.until>refDate),en:p=>Math.round(mk(p,refDate).e),heat:heatStyle}):`<div class="row" style="margin:.6rem 0"><label>Jour ${di+1} · équipe<select onchange="tpTeam('${esc(id)}','axis',this.value)"><optgroup label="Entraînement">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup></select></label>
   ${TR_REST[sl.axis]?'':`<label>Intensité${intSel(sl.int,`tpTeam('${esc(id)}','int',this.value)`)}</label>`}<button onclick="tpCopy('${esc(id)}')">Copier sur les 5 jours</button></div>
   <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Individuel · jour ${di+1}</th><th>Intensité</th><th>Fin J${di+1}</th><th>Fin du plan</th><th>Risque</th></tr>
-  ${ps.map(p=>{const f=sl.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),W=trWeek(p,w,en,!!b);
+  ${ps.map(p=>{const f=sl.focus[p.id],b=p.inj&&p.inj.until>refDate&&!p.inj.play,en=Math.round(mk(p,refDate).e),W=trWeek(p,w,en,!!b);
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b> ${b?CROSS:''}</td><td>${esc(p.age||'')}</td><td${heatStyle(en)}>${en}%</td>
    <td>${b?'<span class="hint">blessé · repos</span>':`<select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,o])=>`<option value="${k}" ${f&&f.a===k?'selected':''}>${o.l}</option>`).join('')}</optgroup><optgroup label="Entraînement ciblé">${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</optgroup></select>`}</td>
    <td>${f&&!b&&!TR_REST[f.a]?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
@@ -669,19 +696,52 @@ function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.lengt
   <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
   <div class="wrap"><table class="rt"><tr><th>Date</th><th>Joueur</th><th>Origine</th><th>Changements</th></tr>${rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${esc(r.name||'')}</td><td>${r.src==='match'?'Match '+(r.mnum||''):r.src==='retraite'?'—':r.src==='age'?'Âge':'Entraînement'}</td><td>${r.items.map(evChip).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Aucune évolution pour l’instant.</td></tr>'}</table></div></section>`}).join('')}
 const MSK=[['diag','Diagnostic'],['soins','Soins'],['kine','Kiné'],['psy','Psychologie'],['prev','Prévention']];
+let MRO={},MPL={},mmsg='',merr='',mbusy=false;
+async function loadMedOrders(){MRO={};MPL={};const ts=myTeams().filter(id=>isRole('medical',id));if(!ts.length)return;const q=encodeURIComponent(ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(','));
+ const o=await all('orders','*','created_at.desc','kind=eq.medical&team_id=in.('+q+')').catch(()=>[]);o.forEach(r=>{if(!MRO[r.team_id]||(r.status==='pending'&&MRO[r.team_id].status!=='pending'))MRO[r.team_id]=r})}
+/* décision effective d'un joueur : brouillon > ordre en attente > état actuel, ramenée à ce qui a un sens pour son état */
+function mdEff(tid,p){const o=MRO[tid],pend=o&&o.status==='pending'?((o.payload||{}).pl||{})[p.id]:null,cur={tx:(p.inj&&p.inj.tx)||(p.mal&&p.mal.tx)||'',med:(p.inj&&p.inj.med)||'',iso:!!(p.inj&&p.inj.iso),play:(p.inj&&p.inj.play)||'',pre:(p.medx&&p.medx.pre)||''},
+  r={...cur,...(pend||{}),...((MPL[tid]||{})[p.id]||{})},k=medKind(p,refDate),e=p.inj&&injById(p.inj.kind),z={};
+ if(k==='phy'){z.tx=txOK(p,r.tx)?r.tx:'repos';z.play=PLAY[r.play]&&playOK(p)?r.play:''}
+ else if(k==='ill'){z.med=TXV[r.med]?r.med:'aucun';if(e&&e.c)z.iso=!!r.iso}
+ else if(k==='men'){z.tx=TXM[r.tx]?r.tx:''}
+ else if(PRE[r.pre])z.pre=r.pre;
+ return z}
+function mdSet(tid,pid,key,val){const p=U.med.find(x=>x.id===pid);if(!p)return;MPL[tid]=MPL[tid]||{};MPL[tid][pid]={...mdEff(tid,p),...(MPL[tid][pid]||{}),[key]:key==='iso'?!!val:val};mmsg='';draw()}
+const mdUsed=(tid,ps)=>ps.reduce((n,p)=>n+medCost(mdEff(tid,p)),0);
+async function mdSave(tid){const ps=U.med.filter(p=>p.team===tid),used=mdUsed(tid,ps),cap=medSlots(tid);if(used>cap){merr='Trop de prises en charge lourdes : '+used+' pour '+cap+' créneau(x). Allège un traitement.';draw();return}
+ mbusy=true;mmsg='';merr='';draw();try{const pl={};ps.forEach(p=>{const z=mdEff(tid,p);if(Object.values(z).some(v=>v))pl[p.id]=z});const payload={pl},ex=MRO[tid]&&MRO[tid].status==='pending'?MRO[tid]:null;
+  if(ex)await send('PATCH','/rest/v1/orders?id=eq.'+ex.id,{payload,updated_at:new Date().toISOString()});else await send('POST','/rest/v1/orders',{team_id:tid,kind:'medical',payload});
+  await loadMedOrders();mmsg='Prescriptions enregistrées. Le MJ les applique au prochain cycle ; tu peux les modifier d’ici là.'}catch(x){merr=String(x.message)}mbusy=false;draw()}
 function vMedical(){const mt=myTeams().filter(id=>isRole('medical',id));if(!mt.length)return '';
- return mt.map(id=>{const t=T(id),ps=U.med.filter(p=>p.team===id).sort((a,b)=>(+a.num||99)-(+b.num||99)),st=STAFF[id]||[],f=medFx(id);
-  const hurt=ps.filter(p=>p.inj&&p.inj.until>=refDate).length+ps.filter(p=>p.mal&&p.mal.until>=refDate).length;
-  const est=p=>{if(p.inj&&p.inj.until>=refDate)return `${CROSS} <b>${esc(p.inj.name||'Blessure')}</b>${p.inj.zone?' · '+esc(p.inj.zone):''}<br><small>${esc(p.inj.sev||'')} · retour le ${fmt(p.inj.until)}</small>`;if(p.mal&&p.mal.until>=refDate)return `🧠 <b>${esc(p.mal.name)}</b><br><small>${esc(p.mal.sev||'')} · malus −${p.mal.pts} · jusqu’au ${fmt(p.mal.until)}</small>`;return '<span class="ok">Apte</span>'};
+ return mt.map(id=>{const t=T(id),ps=U.med.filter(p=>p.team===id).sort((a,b)=>{const ka=medKind(a,refDate)?0:1,kb=medKind(b,refDate)?0:1;return ka-kb||(+a.num||99)-(+b.num||99)}),st=STAFF[id]||[],f=medFx(id),ok=medStaffOk(id),cap=medSlots(id),used=mdUsed(id,ps),pend=MRO[id]&&MRO[id].status==='pending';
+  const hurt=ps.filter(p=>medKind(p,refDate)).length;
+  const est=p=>{if(p.inj&&p.inj.until>=refDate)return `${CROSS} <b>${esc(p.inj.name||'Blessure')}</b>${p.inj.iso?' · <i>isolé</i>':(injById(p.inj.kind)||{}).c?' · <i>contagieux</i>':''}${p.inj.zone?' · '+esc(p.inj.zone):''}<br><small>${esc(p.inj.sev||'')} · ${esc(etaTxt(p,id,refDate))}</small>`;if(p.mal&&p.mal.until>=refDate)return `🧠 <b>${esc(p.mal.name)}</b><br><small>${esc(p.mal.sev||'')} · malus −${p.mal.pts} · jusqu’au ${fmt(p.mal.until)}</small>`;return '<span class="ok">Apte</span>'};
+  const sel=(tid,pid,key,val,opts,dis)=>`<select ${dis?'disabled':''} onchange="mdSet('${esc(tid)}','${esc(pid)}','${key}',this.value)">${opts.map(([k,l])=>`<option value="${k}" ${val===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const dec=p=>{const k=medKind(p,refDate),z=mdEff(id,p),d=!ok||mbusy;
+   if(k==='phy'){const e=injById(p.inj.kind);return `<div class="mdc"><label>Traitement${sel(id,p.id,'tx',z.tx,Object.entries(TXP).filter(([x])=>txOK(p,x)).map(([x,o])=>[x,o.l+(o.slot?' ⚑':'')]),d)}</label>
+     <label>Activité${sel(id,p.id,'play',z.play,[['','Repos : ni entraînement ni match'],...(playOK(p)?Object.entries(PLAY).map(([x,o])=>[x,o.l]):[])],d)}</label>
+     <small class="hint">${esc((TXP[z.tx]||{}).d||'')}${z.play?' · '+esc(PLAY[z.play].d):''}${playOK(p)?'':' · Feu vert impossible : blessure trop sérieuse.'}</small></div>`}
+   if(k==='ill'){const e=injById(p.inj.kind);return `<div class="mdc"><label>Médicament${sel(id,p.id,'med',z.med,Object.entries(TXV).map(([x,o])=>[x,o.l+(o.slot?' ⚑':'')]),d)}</label>
+     ${e&&e.c?`<label class="chk"><input type="checkbox" ${z.iso?'checked':''} ${d?'disabled':''} onchange="mdSet('${esc(id)}','${esc(p.id)}','iso',this.checked)"> Isoler du reste de l’équipe</label>`:'<small class="hint">Non contagieux.</small>'}<small class="hint">Indisponible tant qu’il est malade.</small></div>`}
+   if(k==='men')return `<div class="mdc"><label>Prise en charge${sel(id,p.id,'tx',z.tx,[['','Aucune'],...Object.entries(TXM).map(([x,o])=>[x,o.l+(o.slot?' ⚑':'')])],d)}</label><small class="hint">${esc((TXM[z.tx]||{}).d||'Reste jouable, avec son malus mental.')}</small></div>`;
+   return `<div class="mdc"><label>Préventif${sel(id,p.id,'pre',z.pre||'',[['','—'],...Object.entries(PRE).map(([x,o])=>[x,o.l+(o.slot?' ⚑':'')])],d)}</label></div>`};
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · médical</h2></div>
-  <p class="hint">Suivi de l’effectif : état, énergie, moral et capacités de récupération. ${hurt?`<b>${hurt}</b> joueur(s) touché(s).`:'Aucun joueur touché.'}</p>
+  <p class="hint">Suivi de l’effectif : état, énergie, moral, récupération. ${hurt?`<b>${hurt}</b> joueur(s) touché(s).`:'Aucun joueur touché.'}</p>
+  ${ok?'':`<p class="err"><b>Staff médical non validé.</b> Le MJ n’a pas encore enregistré ton staff : tu peux consulter l’effectif, mais pas encore prescrire de traitement.</p>`}
   <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Âge</th><th>État</th><th>Énergie</th><th>Moral</th><th>Mental</th><th>Récup.</th><th>Résist.</th><th>Endur.</th><th>Fragilité</th><th>Historique</th></tr>
   ${ps.map(p=>{const en=Math.round(enAt(p,refDate)),mo=morAt(p,refDate),g=k=>p.s[k]??'';
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role||'')}</td><td>${esc(p.age||'')}</td><td>${est(p)}</td><td${heatStyle(en)}>${en}%</td><td>${mArrow(mo)}</td><td${heatStyle(Math.round(mntOf(p)))}>${Math.round(mntOf(p))}</td><td${heatStyle(g('RECUPERATION'))}>${g('RECUPERATION')}</td><td${heatStyle(g('RESISTANCE'))}>${g('RESISTANCE')}</td><td${heatStyle(g('ENDURANCE'))}>${g('ENDURANCE')}</td><td${heatStyle(g('FRAGILITE'),true)}>${g('FRAGILITE')}</td>
    <td>${(p.injlog||[]).length?`<details><summary>${p.injlog.length}</summary>${p.injlog.map(x=>`<div><small>${fmt(x.date)} · ${esc(x.n)} (${esc(x.s)}, ${x.days} j)</small></div>`).join('')}</details>`:'<span class="hint">–</span>'}</td></tr>`}).join('')}</table></div>
+  <h3 style="margin-top:1.2rem">Prescriptions</h3>
+  <p class="hint">Sans prescription, un joueur blessé ou malade reste au repos complet (ni entraînement, ni match). Ton feu vert permet à un blessé léger ou moyen de s’entraîner à demi-régime, ou de jouer au prix d’un malus de performance et d’un risque d’aggravation. Les maladies contagieuses se propagent à l’équipe tant que le malade n’est pas isolé. ⚑ = prise en charge lourde, limitée par ton staff.</p>
+  <div class="row"><b>Créneaux de prise en charge : <span class="${used>cap?'err':''}">${used} / ${cap}</span></b>${pend?'<span class="chg up">prescriptions en attente du MJ</span>':''}</div>
+  <div class="wrap"><table class="rt"><tr><th>Joueur</th><th>État</th><th>Décision</th></tr>${ps.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${est(p)}</td><td>${dec(p)}</td></tr>`).join('')}</table></div>
+  ${merr?`<p class="err"><b>${esc(merr)}</b></p>`:''}${mmsg?`<p class="ok"><b>${esc(mmsg)}</b></p>`:''}
+  <div class="row"><button class="pri" ${!ok||mbusy?'disabled':''} onclick="mdSave('${esc(id)}')">${mbusy?'Enregistrement…':'Enregistrer les prescriptions'}</button></div>
   <h3 style="margin-top:1.2rem">Staff médical</h3>
   <div class="wrap"><table class="rt"><tr><th>Membre</th>${MSK.map(([k,n])=>`<th>${n}</th>`).join('')}</tr>${st.map(m=>`<tr><td><b>${esc(m.name)}</b></td>${MSK.map(([k])=>`<td${heatStyle(m[k]??0)}>${m[k]??0}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="6" class="hint">Aucun membre du staff n’est encore enregistré par le MJ.</td></tr>'}</table></div>
-  ${st.length?`<p class="hint">Effets cumulés de l’équipe : <b>Soins</b> −${Math.round(30*f.soins)} % de durée des blessures · <b>Kiné</b> +${Math.round(35*f.kine)} % de récupération d’énergie · <b>Prévention</b> −${Math.round(30*f.prev)} % de blessures · <b>Psychologie</b> −${Math.round(30*f.psy)} % de durée des troubles mentaux.</p>`:''}</section>`}).join('')}
+  ${st.length?`<p class="hint">Effets cumulés de l’équipe : <b>Soins</b> −${Math.round(30*f.soins)} % de durée des blessures · <b>Kiné</b> +${Math.round(35*f.kine)} % de récupération · <b>Prévention</b> −${Math.round(30*f.prev)} % de blessures · <b>Psychologie</b> −${Math.round(30*f.psy)} % de durée des troubles mentaux · <b>Diagnostic</b> : délais de retour ${f.diag>=.9?'précis':'à ±'+Math.round(50*(1-f.diag))+' %'}, moins d’aggravations.</p>`:''}</section>`}).join('')}
 function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class="hint">Réservé aux membres des équipes. Identifiant et mot de passe fournis par le MJ.</p>
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
