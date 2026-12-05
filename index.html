@@ -284,6 +284,15 @@ function trWeek(p,plan,en0,inj){const pl=trNorm(plan),k=(.09+(p.s.RECUPERATION??
   if(c>0)risk+=Math.pow(c/25,1.6)*.08*fr*(e<40?1+(40-e)/20:1);
   e=100-(100-e)*Math.exp(-k);trail.push(Math.round(e))});
  return {stim,enEnd:e,trail,risk:Math.min(.5,risk)}}
+/* récapitulatif des 5 jours : une ligne par joueur */
+function trRecapHtml(plan,ps,o){const pl=trNorm(plan),ix={demi:'½',normal:'×1',intense:'×1,5',double:'×2'},sh=x=>TR_REST[x]?TR_REST[x].l.replace('Récupération active','Récup.').replace('Repos complet','Repos'):o.lab(x),
+ tl=s=>TR_REST[s.axis]?sh(s.axis):TR_AX[s.axis].l.replace(' (les autres récupèrent)','')+' '+ix[s.int];
+ const rows=ps.map(p=>{const inj=o.inj(p),W=trWeek(p,pl,o.en(p),inj);
+  return `<tr><td><b>${o.esc(p.name)}</b> ${inj?'<span class="cross" title="Blessé : repos forcé">✚</span>':''}</td>${pl.slots.map((s,i)=>{const f=s.focus[p.id];
+   const t=inj?'<span class="hint">repos</span>':f?`<b>${o.esc(sh(f.a))}</b>${TR_REST[f.a]?'':' '+ix[f.int]}`:'<span class="hint">équipe</span>';
+   return `<td>${t}<br><small${o.heat(W.trail[i])}>${W.trail[i]}%</small></td>`}).join('')}<td${o.heat(Math.round(W.enEnd))}><b>${Math.round(W.enEnd)}%</b></td><td>${trRiskL(W.risk)}</td></tr>`}).join('');
+ return `<div class="wrap"><table class="rt rc"><tr><th>Joueur</th>${pl.slots.map((s,i)=>`<th>Jour ${i+1}<br><small>${o.esc(tl(s))}</small></th>`).join('')}<th>Fin du plan</th><th>Risque</th></tr>${rows}</table></div>
+ <p class="hint">Chaque case : l’entraînement individuel du joueur (ou « équipe » s’il suit l’entraînement collectif) et son énergie estimée en fin de journée. ✚ = blessé, au repos.</p>`}
 const trRiskL=r=>r<.02?'faible':r<.06?'modéré':r<.12?'élevé':'très élevé';
 /* flèche d'évolution récente (21 jours) d'un attribut, d'après le journal */
 function trArrow(list,pid,k,ref){if(!ref)return '';const lim=new Date(ref+'T12:00:00');lim.setDate(lim.getDate()-21);const L=lim.toISOString().slice(0,10);let n=0;
@@ -595,21 +604,21 @@ const CROSS='<span class="cross" title="Blessé">✚</span>';
 const evChip=e=>e.src==='age'?`<span class="chg">🎂 ${e.t} ans</span>`:e.src==='retraite'?'<span class="chg dn">Retraite</span>':e.src==='blessure'?`<span class="chg dn">${CROSS} ${e.t} j</span>`:`<span class="chg ${(e.t>e.f)!==(e.a==='FRAGILITE')?'up':'dn'}" title="${attrL(e.a)} ${e.f} → ${e.t}">${AB[e.a]||e.a} ${e.t>e.f?'+':'−'}${Math.abs(e.t-e.f)}</span>`;
 const intSel=(v,fn)=>`<select onchange="${fn}">${Object.entries(TR_INT).map(([k,o])=>`<option value="${k}" ${v===k?'selected':''}>${o.l}</option>`).join('')}</select>`;
 function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
- return mt.map(id=>{const t=T(id),w=tpGet(id),di=dayI(id),sl=w.slots[di],o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
+ return mt.map(id=>{const t=T(id),w=tpGet(id),di=dayI(id),rec=di===5,sl=w.slots[Math.min(di,4)],o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
   const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='retraite'?'r':'c'+e.cyc);(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
   const rows=Object.values(grp).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,50);
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · entraînement</h2></div>
   <p class="hint">Le plan couvre 5 jours (un cycle d’entraînement) et s’applique quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
   ${pend?'<p class="ok">Un plan est en attente ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore le modifier.</p>':'<p class="hint">Aucun plan en attente : sans plan, l’équipe ne s’entraîne pas au prochain cycle.</p>'}
-  <div class="tabs">${w.slots.map((z,i)=>`<button class="${i===di?'on':''}" onclick="tpDay('${esc(id)}',${i})">Jour ${i+1} · ${((TR_AX[z.axis]||TR_REST[z.axis]).l).replace('Récupération active','Récup.').replace('Repos complet','Repos').replace(' (les autres récupèrent)','')}</button>`).join('')}</div>
-  <div class="row" style="margin:.6rem 0"><label>Jour ${di+1} · équipe<select onchange="tpTeam('${esc(id)}','axis',this.value)"><optgroup label="Entraînement">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup></select></label>
+  <div class="tabs">${w.slots.map((z,i)=>`<button class="${i===di?'on':''}" onclick="tpDay('${esc(id)}',${i})">Jour ${i+1} · ${((TR_AX[z.axis]||TR_REST[z.axis]).l).replace('Récupération active','Récup.').replace('Repos complet','Repos').replace(' (les autres récupèrent)','')}</button>`).join('')}<button class="${rec?'on':''}" onclick="tpDay('${esc(id)}',5)">Récap</button></div>
+  ${rec?trRecapHtml(w,ps,{lab:attrL,esc,inj:p=>!!(p.inj&&p.inj.until>refDate),en:p=>Math.round(mk(p,refDate).e),heat:heatStyle}):`<div class="row" style="margin:.6rem 0"><label>Jour ${di+1} · équipe<select onchange="tpTeam('${esc(id)}','axis',this.value)"><optgroup label="Entraînement">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,a])=>`<option value="${k}" ${sl.axis===k?'selected':''}>${a.l}</option>`).join('')}</optgroup></select></label>
   ${TR_REST[sl.axis]?'':`<label>Intensité${intSel(sl.int,`tpTeam('${esc(id)}','int',this.value)`)}</label>`}<button onclick="tpCopy('${esc(id)}')">Copier sur les 5 jours</button></div>
   <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Individuel · jour ${di+1}</th><th>Intensité</th><th>Fin J${di+1}</th><th>Fin du plan</th><th>Risque</th></tr>
   ${ps.map(p=>{const f=sl.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),W=trWeek(p,w,en,!!b);
    return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b> ${b?CROSS:''}</td><td>${esc(p.age||'')}</td><td${heatStyle(en)}>${en}%</td>
    <td>${b?'<span class="hint">blessé · repos</span>':`<select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option><optgroup label="Récupération">${Object.entries(TR_REST).map(([k,o])=>`<option value="${k}" ${f&&f.a===k?'selected':''}>${o.l}</option>`).join('')}</optgroup><optgroup label="Entraînement ciblé">${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</optgroup></select>`}</td>
    <td>${f&&!b&&!TR_REST[f.a]?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
-   <td${W?heatStyle(W.trail[di]):''}>${W?W.trail[di]+'%':'–'}</td><td${W?heatStyle(Math.round(W.enEnd)):''}>${W?Math.round(W.enEnd)+'%':'–'}</td><td>${W?trRiskL(W.risk):'–'}</td></tr>`}).join('')}</table></div>
+   <td${W?heatStyle(W.trail[di]):''}>${W?W.trail[di]+'%':'–'}</td><td${W?heatStyle(Math.round(W.enEnd)):''}>${W?Math.round(W.enEnd)+'%':'–'}</td><td>${W?trRiskL(W.risk):'–'}</td></tr>`}).join('')}</table></div>`}
   <p class="hint">Le plan compte 5 jours d’entraînement. Chaque jour, l’équipe choisit un axe (ou du repos) et tu peux cibler un joueur sur une stat ou lui faire faire du repos / de la récupération active pour qu’il arrive frais au prochain match. « Fin du plan » = énergie estimée à l’issue des 5 jours.</p>
   ${terr?`<p class="err"><b>${esc(terr)}</b></p>`:''}${tmsg?`<p class="ok"><b>${esc(tmsg)}</b></p>`:''}
   <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
