@@ -109,7 +109,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 .wrap.tall{max-height:72vh;overflow:auto}
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
-.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
+.cross{color:#ff3b3b;font-weight:900}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -143,9 +143,8 @@ async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/me
 async function loadOrders(){ORD={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const o=await all('orders','*','created_at.desc','kind=eq.lineup&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);o.forEach(r=>(ORD[r.team_id]=ORD[r.team_id]||[]).push(r))}
 let TRO={},EVO=[],TPL={},tmsg='',terr='',tbusy=false;
-const TRA=['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE','PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','ARRET','REFLEXES','ANTICIPATION'];
-const TAXES=[['equilibre','Équilibré'],['phy','Physique'],['tec','Technique'],['men','Mental'],['gar','Gardien']],TINTS=[['leger','Léger'],['normal','Normal'],['intense','Intense']];
-const ATL={AGILITE:'Agilité',EQUILIBRE:'Équilibre',RECUPERATION:'Récupération',RESISTANCE:'Résistance',DEFENSE:'Défense',DECISION:'Décision',SANG_FROID:'Sang-froid',REFLEXES:'Réflexes',ARRET:'Arrêt',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',FRAGILITE:'Fragilité',PERCEPTION:'Perception',INSPIRATION:'Inspiration'};const attrL=a=>ATL[a]||a.charAt(0)+a.slice(1).toLowerCase().replace('_',' ');
+const attrL=a=>ATL[a]||a.charAt(0)+a.slice(1).toLowerCase().replace('_',' ');
+const ATL={AGILITE:'Agilité',EQUILIBRE:'Équilibre',RECUPERATION:'Récupération',RESISTANCE:'Résistance',DEFENSE:'Défense',DECISION:'Décision',SANG_FROID:'Sang-froid',REFLEXES:'Réflexes',ARRET:'Arrêt',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',FRAGILITE:'Fragilité',PERCEPTION:'Perception',INSPIRATION:'Inspiration'};
 async function loadTrain(){TRO={};EVO=[];TPL={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=encodeURIComponent(ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(','));
  const o=await all('orders','*','created_at.desc','kind=eq.training&team_id=in.('+q+')').catch(()=>[]);o.forEach(r=>{if(!TRO[r.team_id]||(r.status==='pending'&&TRO[r.team_id].status!=='pending'))TRO[r.team_id]=r});
  EVO=(await all('evolution','id,player_id,team_id,data','updated_at.desc','team_id=in.('+q+')').catch(()=>[])).map(r=>({id:r.id,pid:r.player_id,tid:r.team_id,...r.data})).sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
@@ -224,6 +223,84 @@ function vTeam(id){const t=T(id),x=t.x||{},cur=curSeason(),rk=standings(season).
  <h4 style="margin:.9rem 0 .3rem">Staff</h4><div class="fss" style="max-width:420px">${st('Coach',esc(t.coach||'–'))}${st('Capitaine',esc(cap||'–'))}</div>
  <h4 style="margin:.9rem 0 .3rem">Effectif${rows?' ('+rows.length+')':''}</h4>
  ${rows?`<div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Rôle</th><th>État</th></tr>${rows.map(p=>{const b=p.inj&&p.inj.until>refDate;return `<tr><td>${esc(p.num??'')}</td><td>${ibtn('u',p.id,p.name)}${esc(p.name)}${p.name&&p.name===cap?' <span class="chip">Capitaine</span>':''}</td><td>${esc(p.role||'')}</td><td class="${b?'err':'ok'}">${b?'Blessé · retour '+esc(String(p.inj.until).split('-').reverse().join('/')):'Apte'}</td></tr>`}).join('')||'<tr><td colspan="4" class="hint">Aucun joueur dans cette équipe.</td></tr>'}</table></div>`:'<p class="hint">Chargement…</p>'}</section>`}
+/*TRAIN-ENGINE-BEGIN*/
+const TR_GRP={};
+['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE'].forEach(a=>TR_GRP[a]='phy');
+['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'].forEach(a=>TR_GRP[a]='tec');
+['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE'].forEach(a=>TR_GRP[a]='men');
+['ARRET','REFLEXES','ANTICIPATION'].forEach(a=>TR_GRP[a]='gar');
+const TR_GN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien'};
+const TR_YEAR=4.35;            /* cycles hebdomadaires par année Dreadcast (1 mois réel = 1 an) */
+const TR_RET=37;               /* âge à partir duquel la retraite est proposée */
+const lerp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,b]=[pts[i-1],pts[i]];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return pts[pts.length-1][1]};
+/* courbe d'âge : >0 = peut progresser, <0 = déclin */
+const TR_CURVE={
+ phy:[[15,1],[19,1],[23,.5],[27,0],[31,-.35],[36,-.9],[42,-1.3]],
+ tec:[[15,.4],[18,.8],[22,1],[26,.9],[29,.4],[31,0],[35,-.35],[39,-.8],[44,-1.2]],
+ men:[[15,.1],[20,.3],[25,.7],[30,1],[34,1],[37,.5],[40,0],[44,-.4]]};
+const ageG=(grp,age)=>lerp(age,TR_CURVE[grp==='gar'?'tec':grp]);
+const trSp=()=>(typeof S!=='undefined'&&S.tr&&+S.tr.speed>0)?+S.tr.speed:1;
+const trMean=p=>{const v=Object.keys(TR_GRP).map(a=>p.s[a]).filter(x=>x!=null&&!isNaN(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:50};
+/* potentiel par défaut (si le MJ n'en a pas fixé) : niveau actuel + marge liée à la jeunesse */
+const potDef=p=>{const a=+p.age||25;return Math.max(30,Math.min(95,Math.round(trMean(p)+Math.max(0,28-a)*1.5+8)))};
+const potOf=p=>p.pot!=null&&p.pot!==''?+p.pot:potDef(p);
+const potRate=pot=>.55+.9*Math.pow(pot/100,1.4);          /* 40→.8 · 70→1.2 · 95→1.4 */
+const ceilOf=(p,a,mean)=>potOf(p)+Math.max(-12,Math.min(18,.8*((p.s[a]||50)-mean)));
+const stp=(cur,ceil)=>Math.max(0,Math.min(1,(ceil-cur)/18));   /* ralentit près du plafond */
+const KNAT_UP=.4,KNAT_DN=2.3;  /* pts/an à |g|=1 */
+const TR_INT={demi:{l:'Demi-intensité',x:.5,xp:.55,c:5},normal:{l:'Normale',x:1,xp:1,c:12},intense:{l:'Intense',x:1.5,xp:1.35,c:22},double:{l:'Double intensité',x:2,xp:1.6,c:36}};
+const trI=k=>TR_INT[k]||TR_INT[k==='leger'?'demi':'normal'];
+const TR_AX={equilibre:{l:'Équilibré'},phy:{l:'Physique'},tec:{l:'Technique'},men:{l:'Mental'},gar:{l:'Gardien'},
+ att:{l:'Attaque',a:['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','VITESSE','AGILITE','DECISION','SANG_FROID']},
+ def:{l:'Défense',a:['PLAQUAGE','DEFENSE','INTERCEPTION','FORCE','RESISTANCE','PERCEPTION','DISCIPLINE']}};
+const TR_BASE=.5;             /* pts par cycle pour un attribut visé (g=1, pot moyen) */
+function trNorm(pl){pl=pl||{};const f={};Object.entries(pl.focus||{}).forEach(([id,v])=>{if(Array.isArray(v)){if(v[0])f[id]={a:v[0],int:'normal'}}else if(v&&v.a)f[id]={a:v.a,int:TR_INT[v.int]?v.int:'normal'}});
+ return {axis:TR_AX[pl.axis]?pl.axis:'equilibre',int:TR_INT[pl.int]?pl.int:(pl.int==='leger'?'demi':'normal'),focus:f}}
+/* stimulus d'entraînement d'un joueur : {attr: s} ; en = énergie avant la séance (la fatigue réduit l'efficacité) */
+function trStim(p,plan,en){const pl=trNorm(plan),it=trI(pl.int),o={},eff=en==null?1:.6+.4*Math.max(0,Math.min(100,en))/100,ax=pl.axis,A=TR_AX[ax].a;
+ const attrs=Object.keys(TR_GRP).filter(a=>p.s[a]!=null);
+ attrs.forEach(a=>{const g=TR_GRP[a];let w=ax==='equilibre'?.35:A?(A.includes(a)?1:.1):(g===ax?1:.12);
+  if(g==='gar')w=p.role==='Gardien'?Math.max(w,.5):(ax==='gar'?.1:.05);
+  o[a]=w});
+ const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;
+ Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*it.xp*eff);
+ const f=pl.focus[p.id];if(f&&o[f.a]!=null)o[f.a]+=2.2*trI(f.int).xp*eff;
+ return o}
+/* fatigue (points d'énergie perdus) et risque de blessure d'une semaine d'entraînement */
+function trCost(p,plan){const pl=trNorm(plan),f=pl.focus[p.id],c=trI(pl.int).c+(f?trI(f.int).c*.4:0);return Math.round(c*(1.25-((p.s.ENDURANCE??50)/250)))}
+function trRisk(p,plan,en){const c=trCost(p,plan),e=(en==null?100:en)-c,low=e<40?1+(40-Math.max(0,e))/20:1,fr=Math.max(.5,(p.s.FRAGILITE??50)/50);return Math.min(.4,Math.pow(c/100,1.6)*.35*fr*low)}
+const trRiskL=r=>r<.02?'faible':r<.06?'modéré':r<.12?'élevé':'très élevé';
+/* stimulus d'un match à partir de la ligne de stats (st) : {attr: s}, mn = minutes */
+const TR_MS=2.2;
+function matchStim(st,len){len=len||40;const f=Math.min(1,(st.mn!=null?st.mn:len*.7)/len),o={};
+ const add=(a,v)=>o[a]=(o[a]||0)+v,n=x=>x||0;
+ add('ENDURANCE',.30*f);add('DECISION',.25*f);add('PERCEPTION',.20*f);add('SANG_FROID',.10*f);add('RESISTANCE',.10*f);
+ add('PLAQUAGE',Math.min(.5,.09*n(st.pqt)));add('FORCE',Math.min(.3,.04*n(st.pqt)));
+ add('DEFENSE',Math.min(.4,.08*n(st.bk)));add('INTERCEPTION',Math.min(.4,.1*n(st.it)));
+ add('PASSE',Math.min(.5,.04*n(st.p)));add('DRIBBLE',Math.min(.4,.1*n(st.drt)));add('AGILITE',Math.min(.25,.05*n(st.drt)));
+ add('FINITION',Math.min(.5,.08*n(st.t)+.1*n(st.b)));add('SANG_FROID',Math.min(.2,.07*n(st.b)));
+ add('VITESSE',Math.min(.25,.004*n(st.m)));add('CONTROLE',Math.min(.2,.02*n(st.pr)));
+ add('ARRET',Math.min(.6,.1*n(st.ar)));add('REFLEXES',Math.min(.4,.07*n(st.ar)));add('ANTICIPATION',Math.min(.25,.04*n(st.ar)+.04*n(st.it)));
+ Object.keys(o).forEach(a=>o[a]*=TR_MS);return o}
+/* variation (en points, fractionnaire) à partir d'un stimulus ; nat=true ajoute la dérive d'âge sur dt années */
+function trDelta(p,stim,dt,opt){const age=opt&&opt.age!=null?opt.age:(+p.age||25),mean=trMean(p),pr=potRate(potOf(p)),d={};
+ Object.keys(TR_GRP).forEach(a=>{if(p.s[a]==null)return;const grp=TR_GRP[a],g=ageG(grp,age),cur=p.s[a],s=(stim&&stim[a])||0;let v=0;
+  if(g>0){v+=s*g*pr*stp(cur,ceilOf(p,a,mean))*TR_BASE;v+=(dt||0)*KNAT_UP*g*pr*stp(cur,ceilOf(p,a,mean))}
+  else{const mit=Math.min(.55,s*.25);v+=(dt||0)*KNAT_DN*g*(1-mit);v+=s*.12*TR_BASE*(cur<ceilOf(p,a,mean)?1:0)*(1+g)}
+  d[a]=v*trSp()});
+ if(p.s.FRAGILITE!=null){const gp=ageG('phy',age),rs=(stim&&stim.RESISTANCE)||0;d.FRAGILITE=-(dt||0)*(gp<0?KNAT_DN*.7*gp:KNAT_UP*.25*gp)-rs*.1}
+ return d}
+/* ajoute d à p.xp puis convertit en points entiers ; renvoie [{a,from,to}] */
+function trCommit(p,d){p.xp=p.xp||{};const ch=[];
+ Object.keys(d).forEach(a=>{if(p.s[a]==null||!isFinite(d[a]))return;if(p.xp[a]===undefined)p.xp[a]=(trHash(p.id+a)%100)/100-.5;p.xp[a]=p.xp[a]+d[a];
+  while(p.xp[a]>=1&&p.s[a]<99){p.xp[a]-=1;ch.push([a,p.s[a],p.s[a]+1]);p.s[a]++}
+  while(p.xp[a]<=-1&&p.s[a]>1){p.xp[a]+=1;ch.push([a,p.s[a],p.s[a]-1]);p.s[a]--}
+  p.xp[a]=Math.round(p.xp[a]*1000)/1000});
+ const m=new Map();ch.forEach(([a,f,t])=>{const e=m.get(a);if(e)e.to=t;else m.set(a,{a,from:f,to:t})});return [...m.values()]}
+const trHash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
+/* chance de retraite proposée */
+const retireScore=p=>{const a=+p.age||0;return a>=TR_RET?Math.min(1,.25+(a-TR_RET)*.25):0};
+
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=d=>String(d).split('-').reverse().join('/');
 const daysB=(a,b)=>Math.max(0,Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5));
@@ -479,28 +556,35 @@ function vContracts(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.leng
   return `<section class="card"><h2>${esc(tn(id))} · contrats</h2><div class="wrap"><table><tr><th>Joueur</th><th class="c">Salaire</th><th class="c">Durée</th><th class="c">Restant</th><th>Clause</th><th>Option</th></tr>
   ${ps.map(p=>{const c=U.contract[p.id]||{};return `<tr><td><b>${esc(p.name)}</b></td><td class="c">${esc(c.SALAIRE??'–')}</td><td class="c">${esc(c.DUREE_CONTRAT??'–')}</td><td class="c">${esc(c.RESTANT_CONTRAT??'–')}</td><td>${esc(c.CLAUSE??'')}</td><td>${esc(c.OPTION??'')}</td></tr>`}).join('')}</table></div>
   ${U.notes[id]?`<h3 style="margin-top:1rem">Notes de l’équipe</h3><p style="white-space:pre-wrap">${esc(U.notes[id])}</p>`:''}</section>`}).join('')}
-function tpGet(tid){if(!TPL[tid]){const o=TRO[tid],p=o&&o.status==='pending'&&o.payload||{};TPL[tid]={axis:TAXES.some(a=>a[0]===p.axis)?p.axis:'equilibre',int:TINTS.some(a=>a[0]===p.int)?p.int:'normal',focus:JSON.parse(JSON.stringify(p.focus||{}))}}return TPL[tid]}
-function tpFocus(tid,pid,i,a){const f=(tpGet(tid).focus[pid]||[]).slice(0,2);f[i]=a||undefined;const r=f.filter(Boolean);if(r.length)tpGet(tid).focus[pid]=r;else delete tpGet(tid).focus[pid];tmsg='';terr=''}
+function tpGet(tid){if(!TPL[tid]){const o=TRO[tid];TPL[tid]=trNorm(o&&o.status==='pending'?o.payload:null)}return TPL[tid]}
+function tpFocus(tid,pid,a){const w=tpGet(tid);if(a)w.focus[pid]={a,int:(w.focus[pid]||{}).int||'normal'};else delete w.focus[pid];tmsg='';terr='';draw()}
+function tpInt(tid,pid,i){const w=tpGet(tid);if(w.focus[pid])w.focus[pid].int=i;tmsg='';draw()}
 async function tpSave(tid){tbusy=true;tmsg='';terr='';draw();try{const w=tpGet(tid),payload={axis:w.axis,int:w.int,focus:w.focus},ex=TRO[tid]&&TRO[tid].status==='pending'?TRO[tid]:null;
   if(ex)await send('PATCH','/rest/v1/orders?id=eq.'+ex.id,{payload,updated_at:new Date().toISOString()});else await send('POST','/rest/v1/orders',{team_id:tid,kind:'training',payload});
   delete TPL[tid];await loadTrain();tmsg='Plan d’entraînement enregistré. Il sera appliqué au prochain cycle lancé par le MJ ; tu peux le modifier d’ici là.'}catch(x){terr=String(x.message)}tbusy=false;draw()}
-const evChip=e=>e.src==='age'?`<span class="chg">🎂 ${e.t} ans</span>`:e.src==='retraite'?'<span class="chg dn">Retraite</span>':`<span class="chg ${(e.t>e.f)!==(e.a==='FRAGILITE')?'up':'dn'}" title="${attrL(e.a)} ${e.f} → ${e.t}">${AB[e.a]||e.a} ${e.t>e.f?'+':'−'}${Math.abs(e.t-e.f)}</span>`;
+const CROSS='<span class="cross" title="Blessé">✚</span>';
+const evChip=e=>e.src==='age'?`<span class="chg">🎂 ${e.t} ans</span>`:e.src==='retraite'?'<span class="chg dn">Retraite</span>':e.src==='blessure'?`<span class="chg dn">${CROSS} ${e.t} j</span>`:`<span class="chg ${(e.t>e.f)!==(e.a==='FRAGILITE')?'up':'dn'}" title="${attrL(e.a)} ${e.f} → ${e.t}">${AB[e.a]||e.a} ${e.t>e.f?'+':'−'}${Math.abs(e.t-e.f)}</span>`;
+const intSel=(v,fn)=>`<select onchange="${fn}">${Object.entries(TR_INT).map(([k,o])=>`<option value="${k}" ${v===k?'selected':''}>${o.l}</option>`).join('')}</select>`;
 function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
  return mt.map(id=>{const t=T(id),w=tpGet(id),o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
-  const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='train'||e.src==='nat'||e.src==='age'?'c'+e.cyc:'r');(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
+  const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='retraite'?'r':'c'+e.cyc);(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
   const rows=Object.values(grp).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,50);
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · entraînement</h2></div>
-  <p class="hint">Le plan s’applique une semaine : le MJ lance les cycles d’entraînement. Les joueurs progressent aussi en match. L’âge compte : les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent. Un plan intense fait progresser plus vite mais sans effet immédiat spectaculaire.</p>
+  <p class="hint">Le plan s’applique pour une semaine, quand le MJ lance le cycle. Plus l’intensité est forte, plus les joueurs gagnent d’expérience… mais plus ils se fatiguent (énergie perdue au moment des matchs) et plus le risque de blessure grimpe, surtout pour un joueur déjà fatigué ou fragile. Les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent.</p>
   ${pend?'<p class="ok">Un plan est en attente ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore le modifier.</p>':'<p class="hint">Aucun plan en attente : sans plan, l’équipe ne s’entraîne pas au prochain cycle.</p>'}
-  <div class="row" style="margin:.6rem 0"><label>Axe d’équipe<select onchange="tpGet('${esc(id)}').axis=this.value;tmsg='';draw()">${TAXES.map(([k,l])=>`<option value="${k}" ${w.axis===k?'selected':''}>${l}</option>`).join('')}</select></label>
-  <label>Intensité<select onchange="tpGet('${esc(id)}').int=this.value;tmsg='';draw()">${TINTS.map(([k,l])=>`<option value="${k}" ${w.int===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
-  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Âge</th><th>Ciblage 1</th><th>Ciblage 2</th></tr>
-  ${ps.map(p=>{const f=w.focus[p.id]||[],b=p.inj&&p.inj.until>refDate,sel=i=>`<select onchange="tpFocus('${esc(id)}','${esc(p.id)}',${i},this.value);draw()"><option value="">–</option>${TRA.filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f[i]===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</select>`;
-   return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b>${b?' <span class="chg dn">blessé</span>':''}</td><td>${esc(p.role||'')}</td><td>${esc(p.age||'')}</td><td>${sel(0)}</td><td>${sel(1)}</td></tr>`}).join('')}</table></div>
+  <div class="row" style="margin:.6rem 0"><label>Entraînement d’équipe · axe<select onchange="tpGet('${esc(id)}').axis=this.value;tmsg='';draw()">${Object.entries(TR_AX).map(([k,a])=>`<option value="${k}" ${w.axis===k?'selected':''}>${a.l}</option>`).join('')}</select></label>
+  <label>Intensité${intSel(w.int,`tpGet('${esc(id)}').int=this.value;tmsg='';draw()`)}</label></div>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Âge</th><th>Énergie</th><th>Ciblage individuel</th><th>Intensité</th><th>Fatigue prévue</th><th>Risque</th></tr>
+  ${ps.map(p=>{const f=w.focus[p.id],b=p.inj&&p.inj.until>refDate,en=Math.round(mk(p,refDate).e),cost=trCost(p,w);
+   return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b> ${b?CROSS:''}</td><td>${esc(p.age||'')}</td><td${heatStyle(en)}>${en}%</td>
+   <td><select onchange="tpFocus('${esc(id)}','${esc(p.id)}',this.value)"><option value="">–</option>${Object.keys(TR_GRP).filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f&&f.a===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</select></td>
+   <td>${f?intSel(f.int,`tpInt('${esc(id)}','${esc(p.id)}',this.value)`):'<span class="hint">–</span>'}</td>
+   <td>${b?'–':'−'+cost+' → '+Math.max(0,en-cost)+'%'}</td><td>${b?'–':trRiskL(trRisk(p,w,en))}</td></tr>`}).join('')}</table></div>
+  <p class="hint">« Fatigue prévue » = énergie perdue par la séance ; l’énergie remonte ensuite jusqu’au match selon la récupération du joueur.</p>
   ${terr?`<p class="err"><b>${esc(terr)}</b></p>`:''}${tmsg?`<p class="ok"><b>${esc(tmsg)}</b></p>`:''}
   <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
   <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
-  <div class="wrap"><table class="rt"><tr><th>Date</th><th>Joueur</th><th>Origine</th><th>Changements</th></tr>${rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${esc(r.name||'')}</td><td>${r.src==='match'?'Match '+(r.mnum||''):r.src==='train'?'Entraînement':r.src==='retraite'?'—':'Âge'}</td><td>${r.items.map(evChip).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Aucune évolution pour l’instant.</td></tr>'}</table></div></section>`}).join('')}
+  <div class="wrap"><table class="rt"><tr><th>Date</th><th>Joueur</th><th>Origine</th><th>Changements</th></tr>${rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${esc(r.name||'')}</td><td>${r.src==='match'?'Match '+(r.mnum||''):r.src==='retraite'?'—':r.src==='age'?'Âge':'Entraînement'}</td><td>${r.items.map(evChip).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Aucune évolution pour l’instant.</td></tr>'}</table></div></section>`}).join('')}
 function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class="hint">Réservé aux membres des équipes. Identifiant et mot de passe fournis par le MJ.</p>
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
