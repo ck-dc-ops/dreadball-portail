@@ -267,9 +267,13 @@ function trNorm(pl){pl=pl||{};const sl=Array.isArray(pl.slots)?pl.slots:null,one
  return {slots:Array.from({length:TR_DAYS},(_,i)=>sl?trNormSlot(sl[i]):JSON.parse(JSON.stringify(one)))}}
 function trSlotStim(p,slot,eff,teamTrain,ind){const o={},ax=slot.axis,A=(TR_AX[ax]||{}).a,attrs=Object.keys(TR_GRP).filter(a=>p.s[a]!=null);
  if(teamTrain){
-  if(p.role==='Gardien'){['ARRET','REFLEXES','ANTICIPATION'].forEach(a=>{if(p.s[a]!=null)o[a]=.85*trI(slot.int).xp*eff/TR_DAYS})}   /* un gardien ne travaille que ses stats de gardien */
+  const gk=p.role==='Gardien',shared=ax==='phy'||ax==='men'||ax==='equilibre';
+  if(gk&&!shared){['ARRET','REFLEXES','ANTICIPATION'].forEach(a=>{if(p.s[a]!=null)o[a]=.85*trI(slot.int).xp*eff/TR_DAYS})}   /* technique/attaque/défense/gardiens : le gardien fait son travail de gardien */
   else{attrs.forEach(a=>{const g=TR_GRP[a];o[a]=g==='gar'?0:ax==='equilibre'?.35:A?(A.includes(a)?1:.1):(g===ax?1:.12)});
-   const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*trI(slot.int).xp*eff/TR_DAYS)}}
+   const tot=Object.values(o).reduce((s,x)=>s+x,0)||1;
+   if(gk){/* physique / mental : il s'entraîne comme les autres sur ces stats, jamais sur la technique ; équilibré : léger bonus sur ses stats de gardien */
+    attrs.forEach(a=>{const g=TR_GRP[a];if(g==='tec')o[a]=0;else if(g==='gar')o[a]=ax==='equilibre'?.35:0})}
+   Object.keys(o).forEach(a=>o[a]=o[a]/tot*(attrs.length>14?7.5:6)*trI(slot.int).xp*eff/TR_DAYS)}}
  if(ind&&p.s[ind.a]!=null)o[ind.a]=(o[ind.a]||0)+.5*trI(ind.int).xp*eff;
  return o}
 /* simule le plan d'un joueur : XP, énergie jour par jour, risque de blessure */
