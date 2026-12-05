@@ -245,11 +245,21 @@ const INJ_CAT=[
  {id:'luxation',n:'Luxation de l’épaule',z:'Épaule',t:'phy',s:2,d:[20,35],seq:.05},{id:'commotion_g',n:'Commotion cérébrale',z:'Tête',t:'phy',s:2,d:[15,30],seq:.04},{id:'cotes',n:'Côtes cassées',z:'Thorax',t:'phy',s:2,d:[18,32]},
  {id:'croises',n:'Rupture des ligaments croisés',z:'Genou',t:'phy',s:3,d:[60,90],seq:.35},{id:'fracture_jam',n:'Fracture de la jambe',z:'Jambe',t:'phy',s:3,d:[45,75],seq:.2},{id:'achille',n:'Rupture du tendon d’Achille',z:'Cheville',t:'phy',s:3,d:[60,90],seq:.3},
  {id:'fracture_ouv',n:'Fracture ouverte',z:'Bras',t:'phy',s:3,d:[40,70],seq:.2},{id:'trauma_cr',n:'Traumatisme crânien grave',z:'Tête',t:'phy',s:3,d:[45,90],seq:.4},{id:'vertebre',n:'Fracture vertébrale',z:'Dos',t:'phy',s:3,d:[70,90],seq:.5},
+ {id:'cote_contu',n:'Contusion des côtes',z:'Côtes',t:'phy',s:0,d:[2,5]},{id:'plaie_arc',n:'Plaie à l’arcade',z:'Visage',t:'phy',s:0,d:[2,4]},{id:'choc_genou',n:'Choc au genou',z:'Genou',t:'phy',s:0,d:[2,5]},{id:'choc_dos',n:'Contusion du dos',z:'Dos',t:'phy',s:0,d:[2,5]},
+ {id:'cote_felee',n:'Côte fêlée',z:'Côtes',t:'phy',s:1,d:[8,14]},{id:'nez',n:'Nez cassé',z:'Visage',t:'phy',s:1,d:[6,12]},{id:'acromio',n:'Entorse de l’épaule',z:'Épaule',t:'phy',s:1,d:[8,15]},{id:'lumbago',n:'Lumbago',z:'Dos',t:'phy',s:1,d:[5,10]},{id:'pubalgie',n:'Pubalgie',z:'Hanche',t:'phy',s:1,d:[9,16]},{id:'entorse_gen_l',n:'Entorse bénigne du genou',z:'Genou',t:'phy',s:1,d:[8,14]},
+ {id:'cotes_fract',n:'Fracture de côtes',z:'Côtes',t:'phy',s:2,d:[22,38]},{id:'clavicule',n:'Fracture de la clavicule',z:'Épaule',t:'phy',s:2,d:[25,40],seq:.06},{id:'machoire',n:'Fracture de la mâchoire',z:'Visage',t:'phy',s:2,d:[20,35]},{id:'menisque',n:'Lésion du ménisque',z:'Genou',t:'phy',s:2,d:[25,45],seq:.12},{id:'poignet_f',n:'Fracture du poignet',z:'Poignet',t:'phy',s:2,d:[22,38]},{id:'coude',n:'Luxation du coude',z:'Coude',t:'phy',s:2,d:[18,32],seq:.05},
+ {id:'cotes_mult',n:'Fractures multiples des côtes (poumon touché)',z:'Thorax',t:'phy',s:3,d:[40,65],seq:.15},{id:'ischio',n:'Rupture des ischio-jambiers',z:'Cuisse',t:'phy',s:3,d:[50,80],seq:.2},{id:'rate',n:'Rupture de la rate',z:'Abdomen',t:'phy',s:3,d:[45,75],seq:.1},
+ {id:'rhume',n:'Rhume',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'gastro',n:'Gastro-entérite',z:'Maladie',t:'phy',v:1,s:0,d:[2,4]},{id:'intox',n:'Intoxication alimentaire',z:'Maladie',t:'phy',v:1,s:0,d:[2,3]},
+ {id:'grippe',n:'Grippe',z:'Maladie',t:'phy',v:1,s:1,d:[5,9]},{id:'angine',n:'Angine',z:'Maladie',t:'phy',v:1,s:1,d:[4,8]},{id:'bronchite',n:'Bronchite',z:'Maladie',t:'phy',v:1,s:1,d:[7,12]},
+ {id:'pneumonie',n:'Pneumonie',z:'Maladie',t:'phy',v:1,s:2,d:[14,28]},{id:'mono',n:'Mononucléose',z:'Maladie',t:'phy',v:1,s:2,d:[20,40]},
+ {id:'virus_grave',n:'Infection virale grave',z:'Maladie',t:'phy',v:1,s:3,d:[30,60]},
  {id:'stress',n:'Stress de compétition',z:'Mental',t:'men',s:0,d:[4,10],m:3},{id:'confiance',n:'Perte de confiance',z:'Mental',t:'men',s:1,d:[7,18],m:6},{id:'anxiete',n:'Anxiété',z:'Mental',t:'men',s:1,d:[10,25],m:8},
  {id:'trauma_psy',n:'Choc psychologique',z:'Mental',t:'men',s:2,d:[15,35],m:10},{id:'burnout',n:'Burn-out',z:'Mental',t:'men',s:2,d:[20,45],m:12},{id:'depression',n:'Dépression',z:'Mental',t:'men',s:3,d:[40,90],m:16}];
 const SEV_N=['Légère','Moyenne','Grave','Très grave'];
+const ILL_P=.03;   /* risque de maladie par joueur et par cycle, réduit par la prévention */
+const illPick=()=>{const w=Math.random(),s=w<.6?0:w<.88?1:w<.98?2:3,l=INJ_CAT.filter(x=>x.v&&x.s===s);return l[Math.floor(Math.random()*l.length)]};
 const injById=id=>INJ_CAT.find(x=>x.id===id);
-const injPick=(s,t)=>{const l=INJ_CAT.filter(x=>x.s===s&&x.t===(t||'phy'));return l[Math.floor(Math.random()*l.length)]};
+const injPick=(s,t)=>{const l=INJ_CAT.filter(x=>x.s===s&&x.t===(t||'phy')&&!x.v);return l[Math.floor(Math.random()*l.length)]};
 /* durée réelle : les soins (ou la psychologie pour le mental) raccourcissent jusqu'à 30 % */
 const injDays=(e,tid)=>{const f=medFx(tid),r=e.d[0]+Math.random()*(e.d[1]-e.d[0]);return Math.max(1,Math.round(r*(1-.3*(e.t==='men'?f.psy:f.soins))))};
 const MAL_KEYS=['SANG_FROID','DECISION','PERCEPTION','DISCIPLINE','INSPIRATION','LEADERSHIP'];
