@@ -15,6 +15,7 @@ header h1{font-size:1.7rem;font-weight:900;letter-spacing:.12em;color:#fff;text-
 header h1 b{color:var(--a)}header h1 small{display:block;font:500 .65rem var(--mo);letter-spacing:.22em;color:var(--b);text-shadow:none;margin-top:.3rem}
 nav{display:flex;gap:.25rem;flex-wrap:wrap}
 nav button{border:0;border-radius:0;padding:.5rem 1.1rem;font:700 .8rem var(--dp);letter-spacing:.12em;text-transform:uppercase;color:var(--mu);background:#101c28;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);cursor:pointer}
+nav button.mine{color:var(--a);border-bottom:2px solid var(--a)}nav button.mine.on{color:var(--tt,#06080c)}.teamzone .pri{color:var(--tt,#06080c)}.hub{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 1rem;padding-bottom:.6rem;border-bottom:1px solid var(--a)}.hub button{clip-path:none;border:1px solid var(--a);color:var(--a);background:transparent;padding:.4rem .9rem;font:700 .8rem var(--dp);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.hub button.on{background:var(--a);color:var(--tt,#06080c)}
 nav button:hover{color:var(--b);background:#12283a}nav button.on{color:#06080c;background:var(--a);box-shadow:0 0 18px var(--a)}
 main{max-width:1200px;margin:0 auto;padding:1.6rem 1rem 3rem}
 .card{position:relative;border:1px solid var(--ln);background:linear-gradient(180deg,rgba(16,26,38,.96),rgba(9,14,22,.96));box-shadow:0 10px 30px rgba(0,0,0,.45);padding:1rem;margin-bottom:1rem}
@@ -238,6 +239,8 @@ const lerp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i
 const TR_CURVE={
  phy:[[15,1],[19,1],[23,.5],[27,0],[31,-.35],[36,-.9],[42,-1.3]],
  tec:[[15,.4],[18,.8],[22,1],[26,.9],[29,.4],[31,0],[35,-.35],[39,-.8],[44,-1.2]],
+ gk:[[15,.8],[22,1],[28,.5],[32,0],[35,-.25],[38,-.7],[42,-1.2]],   /* gardien : apogée vers 32 ans */
+ gkr:[[15,.8],[22,1],[28,.4],[31,0],[34,-.3],[37,-.8],[42,-1.3]],  /* ses réflexes déclinent un peu plus tôt */
  men:[[15,.1],[20,.3],[25,.7],[30,1],[34,1],[37,.5],[40,0],[44,-.4]]};
 const ageG=(grp,age)=>lerp(age,TR_CURVE[grp==='gar'?'tec':grp]);
 const trSp=()=>(typeof S!=='undefined'&&S.tr&&+S.tr.speed>0)?+S.tr.speed:1;
@@ -300,7 +303,7 @@ function matchStim(st,len){len=len||40;const f=Math.min(1,(st.mn!=null?st.mn:len
  Object.keys(o).forEach(a=>o[a]*=TR_MS);return o}
 /* variation (en points, fractionnaire) à partir d'un stimulus ; nat=true ajoute la dérive d'âge sur dt années */
 function trDelta(p,stim,dt,opt){const age=opt&&opt.age!=null?opt.age:(+p.age||25),mean=trMean(p),pr=potRate(potOf(p)),d={};
- Object.keys(TR_GRP).forEach(a=>{if(p.s[a]==null)return;const grp=TR_GRP[a],g=ageG(grp,age),cur=p.s[a],s=(stim&&stim[a])||0;let v=0;
+ Object.keys(TR_GRP).forEach(a=>{if(p.s[a]==null)return;const grp=TR_GRP[a],g=ageG(p.role==='Gardien'&&grp==='gar'?(a==='REFLEXES'?'gkr':'gk'):a==='REFLEXES'?'phy':grp,age),cur=p.s[a],s=(stim&&stim[a])||0;let v=0;
   if(g>0){v+=s*g*pr*stp(cur,ceilOf(p,a,mean))*TR_BASE;v+=(dt||0)*KNAT_UP*g*pr*stp(cur,ceilOf(p,a,mean))}
   else{const mit=Math.min(.55,s*.25);v+=(dt||0)*KNAT_DN*g*(1-mit);v+=s*.12*TR_BASE*(cur<ceilOf(p,a,mean)?1:0)*(1+g)}
   d[a]=v*trSp()});
@@ -530,6 +533,12 @@ function vTable(base){const C=new Map(U.players.map(p=>[p.id,mk(p)])),all=pcols(
  <div class="wrap"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="sortBy('${c.k}')">${thL(c)}${sk===c.k?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
  ${rows.map(p=>`<tr>${cols.map(c=>cell(c,p)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="hint">Aucun joueur.</td></tr>`}</table></div>`}
 const legend=()=>`<span class="lgd" style="background:linear-gradient(90deg,${HA.map(a=>a[1]+' '+Math.round((a[0]-20)/76*100)+'%').join(',')})"></span>`;
+let sub='effectif',hubSel=null;
+const hubTeam=()=>myTeams()[0];
+function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),a=[['effectif','Effectif']];if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(gm)a.push(['contrats','Contrats']);return a}
+function vHub(){const tabs=hubTabs();if(!tabs.some(x=>x[0]===sub))sub='effectif';const tc=col(T(hubTeam())),st=tc?`style="--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}"`:'';
+ const body={effectif:vMine,compo:vLineup,entrainement:vTrain,archives:vArchives,contrats:vContracts}[sub]();
+ return `<div class="teamzone" ${st}><div class="hub">${tabs.length>1?tabs.map(([k,l])=>`<button class="${sub===k?'on':''}" onclick="sub='${k}';draw()">${l}</button>`).join(''):''}</div>${body}</div>`}
 function vMine(){const mt=myTeams();if(!mt.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucune équipe n’est rattachée à ton compte.</p></section>`;
  return mt.map(id=>{const t=T(id),ps=U.players.filter(p=>p.team===id);
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · effectif</h2><label>Date de référence<input type="date" value="${refDate}" onchange="refDate=this.value||refDate;draw()"></label><input placeholder="Recherche…" value="${esc(fq)}" onchange="fq=this.value;draw()" style="align-self:flex-end"></div>
@@ -611,13 +620,14 @@ function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
 /* ---------- rendu ---------- */
 function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes'],['stats','Stats']];
- if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
+ if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
- document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
+ const tc=logged&&myTeams().length?col(T(hubTeam())):'',tcs=tc?`--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}`:'';
+ document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''} ${k==='equipe'&&tc?'mine':''}" ${k==='equipe'&&tc?`style="${tcs}"`:''} onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,entrainement:vTrain,archives:vArchives,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
+ else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vHub,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
