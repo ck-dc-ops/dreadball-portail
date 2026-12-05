@@ -109,6 +109,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 .wrap.tall{max-height:72vh;overflow:auto}
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
+.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -138,9 +139,16 @@ async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/me
   if(mine){const [p,s]=await Promise.all([all('players','id,team_id,data','id'),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
    if(isRole('gm')){const [c,n]=await Promise.all([all('player_contract','player_id,data','player_id'),all('team_notes','team_id,notes','team_id')]);U.contract=Object.fromEntries(c.map(r=>[r.player_id,r.data]));U.notes=Object.fromEntries(n.map(r=>[r.team_id,r.notes]))}
    U.players=U.players.map(p=>({...p,s:p.s||{},x:{...(p.x||{}),...(U.contract[p.id]||{})},...(U.state[p.id]||{})}));
-   await loadStats();await loadOrders();loadSP()}}catch(e){err=String(e.message)}}
+   await loadStats();await loadOrders();await loadTrain();loadSP()}}catch(e){err=String(e.message)}}
 async function loadOrders(){ORD={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const o=await all('orders','*','created_at.desc','kind=eq.lineup&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);o.forEach(r=>(ORD[r.team_id]=ORD[r.team_id]||[]).push(r))}
+let TRO={},EVO=[],TPL={},tmsg='',terr='',tbusy=false;
+const TRA=['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE','PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','ARRET','REFLEXES','ANTICIPATION'];
+const TAXES=[['equilibre','Équilibré'],['phy','Physique'],['tec','Technique'],['men','Mental'],['gar','Gardien']],TINTS=[['leger','Léger'],['normal','Normal'],['intense','Intense']];
+const ATL={AGILITE:'Agilité',EQUILIBRE:'Équilibre',RECUPERATION:'Récupération',RESISTANCE:'Résistance',DEFENSE:'Défense',DECISION:'Décision',SANG_FROID:'Sang-froid',REFLEXES:'Réflexes',ARRET:'Arrêt',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',FRAGILITE:'Fragilité',PERCEPTION:'Perception',INSPIRATION:'Inspiration'};const attrL=a=>ATL[a]||a.charAt(0)+a.slice(1).toLowerCase().replace('_',' ');
+async function loadTrain(){TRO={};EVO=[];TPL={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=encodeURIComponent(ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(','));
+ const o=await all('orders','*','created_at.desc','kind=eq.training&team_id=in.('+q+')').catch(()=>[]);o.forEach(r=>{if(!TRO[r.team_id]||(r.status==='pending'&&TRO[r.team_id].status!=='pending'))TRO[r.team_id]=r});
+ EVO=(await all('evolution','id,player_id,team_id,data','updated_at.desc','team_id=in.('+q+')').catch(()=>[])).map(r=>({id:r.id,pid:r.player_id,tid:r.team_id,...r.data})).sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 async function loadStats(){const ts=myTeams();ARCH=[];if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const ms=await all('match_stats','match_id,player_id,team_id,stats','match_id,player_id','team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);
  const by={};ms.forEach(r=>(by[r.match_id]=by[r.match_id]||[]).push({...r.stats,id:r.player_id}));
@@ -471,18 +479,40 @@ function vContracts(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.leng
   return `<section class="card"><h2>${esc(tn(id))} · contrats</h2><div class="wrap"><table><tr><th>Joueur</th><th class="c">Salaire</th><th class="c">Durée</th><th class="c">Restant</th><th>Clause</th><th>Option</th></tr>
   ${ps.map(p=>{const c=U.contract[p.id]||{};return `<tr><td><b>${esc(p.name)}</b></td><td class="c">${esc(c.SALAIRE??'–')}</td><td class="c">${esc(c.DUREE_CONTRAT??'–')}</td><td class="c">${esc(c.RESTANT_CONTRAT??'–')}</td><td>${esc(c.CLAUSE??'')}</td><td>${esc(c.OPTION??'')}</td></tr>`}).join('')}</table></div>
   ${U.notes[id]?`<h3 style="margin-top:1rem">Notes de l’équipe</h3><p style="white-space:pre-wrap">${esc(U.notes[id])}</p>`:''}</section>`}).join('')}
+function tpGet(tid){if(!TPL[tid]){const o=TRO[tid],p=o&&o.status==='pending'&&o.payload||{};TPL[tid]={axis:TAXES.some(a=>a[0]===p.axis)?p.axis:'equilibre',int:TINTS.some(a=>a[0]===p.int)?p.int:'normal',focus:JSON.parse(JSON.stringify(p.focus||{}))}}return TPL[tid]}
+function tpFocus(tid,pid,i,a){const f=(tpGet(tid).focus[pid]||[]).slice(0,2);f[i]=a||undefined;const r=f.filter(Boolean);if(r.length)tpGet(tid).focus[pid]=r;else delete tpGet(tid).focus[pid];tmsg='';terr=''}
+async function tpSave(tid){tbusy=true;tmsg='';terr='';draw();try{const w=tpGet(tid),payload={axis:w.axis,int:w.int,focus:w.focus},ex=TRO[tid]&&TRO[tid].status==='pending'?TRO[tid]:null;
+  if(ex)await send('PATCH','/rest/v1/orders?id=eq.'+ex.id,{payload,updated_at:new Date().toISOString()});else await send('POST','/rest/v1/orders',{team_id:tid,kind:'training',payload});
+  delete TPL[tid];await loadTrain();tmsg='Plan d’entraînement enregistré. Il sera appliqué au prochain cycle lancé par le MJ ; tu peux le modifier d’ici là.'}catch(x){terr=String(x.message)}tbusy=false;draw()}
+const evChip=e=>e.src==='age'?`<span class="chg">🎂 ${e.t} ans</span>`:e.src==='retraite'?'<span class="chg dn">Retraite</span>':`<span class="chg ${(e.t>e.f)!==(e.a==='FRAGILITE')?'up':'dn'}" title="${attrL(e.a)} ${e.f} → ${e.t}">${AB[e.a]||e.a} ${e.t>e.f?'+':'−'}${Math.abs(e.t-e.f)}</span>`;
+function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
+ return mt.map(id=>{const t=T(id),w=tpGet(id),o=TRO[id],pend=o&&o.status==='pending',ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||'')),ev=EVO.filter(e=>e.tid===id);
+  const grp={};ev.forEach(e=>{const k=e.pid+'|'+e.date+'|'+(e.src==='match'?'m'+e.mnum:e.src==='train'||e.src==='nat'||e.src==='age'?'c'+e.cyc:'r');(grp[k]=grp[k]||{pid:e.pid,date:e.date,src:e.src,mnum:e.mnum,name:e.name,items:[]}).items.push(e)});
+  const rows=Object.values(grp).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,50);
+  return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · entraînement</h2></div>
+  <p class="hint">Le plan s’applique une semaine : le MJ lance les cycles d’entraînement. Les joueurs progressent aussi en match. L’âge compte : les jeunes développent surtout le physique, puis la technique, puis le mental ; les vétérans déclinent. Un plan intense fait progresser plus vite mais sans effet immédiat spectaculaire.</p>
+  ${pend?'<p class="ok">Un plan est en attente ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore le modifier.</p>':'<p class="hint">Aucun plan en attente : sans plan, l’équipe ne s’entraîne pas au prochain cycle.</p>'}
+  <div class="row" style="margin:.6rem 0"><label>Axe d’équipe<select onchange="tpGet('${esc(id)}').axis=this.value;tmsg='';draw()">${TAXES.map(([k,l])=>`<option value="${k}" ${w.axis===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label>Intensité<select onchange="tpGet('${esc(id)}').int=this.value;tmsg='';draw()">${TINTS.map(([k,l])=>`<option value="${k}" ${w.int===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Âge</th><th>Ciblage 1</th><th>Ciblage 2</th></tr>
+  ${ps.map(p=>{const f=w.focus[p.id]||[],b=p.inj&&p.inj.until>refDate,sel=i=>`<select onchange="tpFocus('${esc(id)}','${esc(p.id)}',${i},this.value);draw()"><option value="">–</option>${TRA.filter(a=>p.s[a]!=null).map(a=>`<option value="${a}" ${f[i]===a?'selected':''}>${attrL(a)} (${p.s[a]})</option>`).join('')}</select>`;
+   return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b>${b?' <span class="chg dn">blessé</span>':''}</td><td>${esc(p.role||'')}</td><td>${esc(p.age||'')}</td><td>${sel(0)}</td><td>${sel(1)}</td></tr>`}).join('')}</table></div>
+  ${terr?`<p class="err"><b>${esc(terr)}</b></p>`:''}${tmsg?`<p class="ok"><b>${esc(tmsg)}</b></p>`:''}
+  <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
+  <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
+  <div class="wrap"><table class="rt"><tr><th>Date</th><th>Joueur</th><th>Origine</th><th>Changements</th></tr>${rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${esc(r.name||'')}</td><td>${r.src==='match'?'Match '+(r.mnum||''):r.src==='train'?'Entraînement':r.src==='retraite'?'—':'Âge'}</td><td>${r.items.map(evChip).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Aucune évolution pour l’instant.</td></tr>'}</table></div></section>`}).join('')}
 function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class="hint">Réservé aux membres des équipes. Identifiant et mot de passe fournis par le MJ.</p>
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
 /* ---------- rendu ---------- */
 function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes'],['stats','Stats']];
- if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition'],['archives','Archives']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
+ if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,archives:vArchives,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
+ else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,entrainement:vTrain,archives:vArchives,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
