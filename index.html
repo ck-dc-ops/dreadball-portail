@@ -113,7 +113,7 @@ const CLOUD={url:'https://nyxvldxktusbvjtitdjh.supabase.co',key:'sb_publishable_
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const D={teams:[],cal:{},matches:[],loaded:false,err:''},U={tok:null,ref:null,exp:0,name:null,roles:[],players:[],state:{},contract:{},notes:{}};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-let lastU='',tab='classement',season=null,openTeam=null,err='',busy=false;
+let ORD={},LU={},selM={},lmsg='',lerr='',lbusy=false,lastU='',tab='classement',season=null,openTeam=null,err='',busy=false;
 /* ---------- accès réseau ---------- */
 const keep=()=>{try{U.tok?localStorage.setItem('dreadball_portal',JSON.stringify({tok:U.tok,ref:U.ref,exp:U.exp,name:U.name})):localStorage.removeItem('dreadball_portal')}catch(e){}};
 async function raw(path){const h={apikey:CLOUD.key};if(U.tok)h.Authorization='Bearer '+U.tok;return fetch(CLOUD.url+path,{headers:h})}
@@ -121,6 +121,9 @@ async function refresh(){if(!U.ref)return false;try{const r=await fetch(CLOUD.ur
 function setTok(j){U.tok=j.access_token;U.ref=j.refresh_token||U.ref;U.exp=Date.now()+((+j.expires_in||3600)-60)*1000;if(j.user)U.name=(j.user.email||'').split('@')[0];keep()}
 async function get(path){if(U.tok&&Date.now()>U.exp)await refresh();let r=await raw(path);if(r.status===401&&U.ref&&await refresh())r=await raw(path);
  const t=await r.text();if(!r.ok)throw new Error(`Erreur ${r.status} : ${t.slice(0,160)}`);return t?JSON.parse(t):[]}
+async function send(method,path,body){if(U.tok&&Date.now()>U.exp)await refresh();let r=await fetch(CLOUD.url+path,{method,headers:{apikey:CLOUD.key,Authorization:'Bearer '+U.tok,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
+ if(r.status===401&&U.ref&&await refresh())r=await fetch(CLOUD.url+path,{method,headers:{apikey:CLOUD.key,Authorization:'Bearer '+U.tok,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
+ const t=await r.text();if(!r.ok){let m=t.slice(0,200);try{const j=JSON.parse(t);m=j.message||m;if(/row-level security|permission/i.test(m))m='Action non autorisée pour ton rôle.';if(/duplicate|unique/i.test(m))m='Une composition existe déjà pour ce match : recharge la page.'}catch(e){}throw new Error(m)}return t?JSON.parse(t):[]}
 async function all(tb,cols,order,flt){const out=[];for(let off=0;;off+=1000){const b=await get(`/rest/v1/${tb}?select=${cols}&order=${order}${flt?'&'+flt:''}&limit=1000&offset=${off}`);out.push(...b);if(b.length<1000)break}return out}
 /* ---------- chargement ---------- */
 async function loadPublic(){try{const [t,c,m]=await Promise.all([all('teams','id,data','id'),all('calendar','season,data','season'),all('matches','*','season,num')]);
@@ -131,7 +134,9 @@ async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/me
   if(mine){const [p,s]=await Promise.all([all('players','id,team_id,data','id'),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
    if(isRole('gm')){const [c,n]=await Promise.all([all('player_contract','player_id,data','player_id'),all('team_notes','team_id,notes','team_id')]);U.contract=Object.fromEntries(c.map(r=>[r.player_id,r.data]));U.notes=Object.fromEntries(n.map(r=>[r.team_id,r.notes]))}
    U.players=U.players.map(p=>({...p,s:p.s||{},x:{...(p.x||{}),...(U.contract[p.id]||{})},...(U.state[p.id]||{})}));
-   await loadStats()}}catch(e){err=String(e.message)}}
+   await loadStats();await loadOrders()}}catch(e){err=String(e.message)}}
+async function loadOrders(){ORD={};const ts=myTeams().filter(id=>isRole('coach',id));if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
+ const o=await all('orders','*','created_at.desc','kind=eq.lineup&team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);o.forEach(r=>(ORD[r.team_id]=ORD[r.team_id]||[]).push(r))}
 async function loadStats(){const ts=myTeams();ARCH=[];if(!ts.length)return;const q=ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(',');
  const ms=await all('match_stats','match_id,player_id,team_id,stats','match_id,player_id','team_id=in.('+encodeURIComponent(q)+')').catch(()=>[]);
  const by={};ms.forEach(r=>(by[r.match_id]=by[r.match_id]||[]).push({...r.stats,id:r.player_id}));
@@ -335,6 +340,38 @@ function vMine(){const mt=myTeams();if(!mt.length)return `<section class="card">
   return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · effectif</h2><label>Date de référence<input type="date" value="${refDate}" onchange="refDate=this.value||refDate;draw()"></label><input placeholder="Recherche…" value="${esc(fq)}" onchange="fq=this.value;draw()" style="align-self:flex-end"></div>
   <p class="hint">Tes rôles : ${U.roles.filter(r=>r.team_id===id).map(r=>esc(r.role)).join(', ')}. L’énergie et le moral sont calculés à la date de référence (récupération entre les matchs).</p>
   ${vTable(ps)}</section>`}).join('')}
+const TACN={equilibre:'Équilibrée',offensif:'Offensive',defensif:'Défensive',passes:'Jeu de passes',contre:'Contre-attaque'};
+function upcoming(id){const cs=Math.max(0,...Object.keys(D.cal).map(Number)),c=D.cal[cs];if(!c)return [];const out=[];
+ c.rounds.flat().filter(m=>(m.h===id||m.a===id)&&!gameOf(cs,m.n,m.h,m.a)).slice(0,3).forEach(m=>out.push({season:cs,n:m.n,h:m.h,a:m.a,lab:'Saison régulière · M'+m.n}));
+ const P=playoffs(cs);if(P&&P.complete)[['sf1','Demi-finale 1'],['sf2','Demi-finale 2'],['fin','Finale']].forEach(([k,l])=>{const S_=P[k];if(!S_||S_.done)return;const g=S_.games.find(z=>!z.x);if(g&&(g.h===id||g.a===id))out.push({season:cs,n:g.num,h:g.h,a:g.a,lab:'PlayOffs · '+l+' · Match '+g.g})});
+ return out}
+const ordFor=(tid,s,n)=>(ORD[tid]||[]).find(o=>o.season==s&&o.match_num==n&&o.status==='pending')||(ORD[tid]||[]).find(o=>o.season==s&&o.match_num==n);
+function luKey(tid,m){return tid+'|'+m.season+'|'+m.n}
+function luGet(tid,m){const k=luKey(tid,m);if(!LU[k]){const o=ordFor(tid,m.season,m.n),p=o&&o.payload||{},role={};(p.starters||[]).forEach(i=>role[i]='T');(p.subs||[]).forEach(i=>role[i]='S');LU[k]={tac:TACN[p.tac]?p.tac:'equilibre',role}}return LU[k]}
+function luSet(tid,sn,n,pid,v){const k=tid+'|'+sn+'|'+n;LU[k].role[pid]=v;if(!v)delete LU[k].role[pid];lmsg='';lerr='';draw()}
+function luCheck(tid,w){const ps=U.players.filter(p=>p.team===tid),T=ps.filter(p=>w.role[p.id]==='T'),B=ps.filter(p=>w.role[p.id]==='S'),e=[];
+ if(T.length!==5)e.push(T.length+'/5 titulaires');if(!T.some(p=>p.role==='Gardien'))e.push('gardien titulaire manquant');if(B.length!==3)e.push(B.length+'/3 remplaçants');return e}
+async function luSave(tid,sn,n){const m={season:sn,n},w=luGet(tid,m),e=luCheck(tid,w);if(e.length){lerr='À corriger : '+e.join(' · ');draw();return}
+ lbusy=true;lmsg='';lerr='';draw();
+ try{const ps=U.players.filter(p=>p.team===tid),payload={tac:w.tac,starters:ps.filter(p=>w.role[p.id]==='T').map(p=>p.id),subs:ps.filter(p=>w.role[p.id]==='S').map(p=>p.id)},ex=(ORD[tid]||[]).find(o=>o.season==sn&&o.match_num==n&&o.status==='pending');
+  if(ex)await send('PATCH','/rest/v1/orders?id=eq.'+ex.id,{payload,updated_at:new Date().toISOString()});else await send('POST','/rest/v1/orders',{team_id:tid,kind:'lineup',season:sn,match_num:n,payload});
+  await loadOrders();lmsg='Composition enregistrée. Tu peux la modifier tant que le MJ ne l’a pas validée.'}catch(x){lerr=String(x.message)}lbusy=false;draw()}
+function vLineup(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.length)return '';
+ return mt.map(id=>{const t=T(id),ups=upcoming(id),cur=selM[id]&&ups.find(u=>u.n+''===selM[id])||ups[0],hdr=`<div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · composition</h2></div>`;
+  if(!cur)return `<section class="card">${hdr}<p class="hint">Aucun match à venir pour ton équipe pour l’instant : le calendrier de la saison n’est pas généré ou tous les matchs sont joués.</p></section>`;
+  const w=luGet(id,cur),opp=cur.h===id?cur.a:cur.h,o=ordFor(id,cur.season,cur.n),applied=o&&o.status==='applied',e=luCheck(id,w),ps=U.players.filter(p=>p.team===id).sort((a,b)=>ROLES.indexOf(b.role)-ROLES.indexOf(a.role)||(a.name||'').localeCompare(b.name||'')),C=new Map(ps.map(p=>[p.id,mk(p,refDate)]));
+  const tabs=ups.map(u=>`<button class="${u.n===cur.n?'on':''}" onclick="selM['${esc(id)}']='${u.n}';draw()">${esc(u.lab)}</button>`).join('');
+  return `<section class="card">${hdr}<div class="tabs">${tabs}</div>
+  <p>${cur.h===id?'<b>À domicile</b> contre':'<b>À l’extérieur</b> chez'} ${tmh(opp)} · ${esc(ups.find(u=>u.n===cur.n).lab)}</p>
+  ${applied?'<p class="ok"><b>Composition validée par le MJ.</b> Elle ne peut plus être modifiée.</p>':o?'<p class="ok">Composition envoyée ('+new Date(o.updated_at||o.created_at).toLocaleString('fr-FR')+'). Tu peux encore la modifier.</p>':'<p class="hint">Aucune composition envoyée pour ce match. Si tu n’en envoies pas, le MJ choisira.</p>'}
+  <div class="row" style="margin:.6rem 0"><label>Tactique<select ${applied?'disabled':''} onchange="luGet('${esc(id)}',{season:${cur.season},n:${cur.n}}).tac=this.value;lmsg='';draw()">${Object.entries(TACN).map(([k,l])=>`<option value="${k}" ${w.tac===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Att</th><th>Pas</th><th>Déf</th><th>Gar</th><th>Moral</th><th>Énergie</th><th>Feuille de match</th></tr>
+  ${ps.map(p=>{const c=C.get(p.id),b=p.inj&&p.inj.until>refDate,en=Math.round(c.e),r=w.role[p.id]||'';
+   return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role||'')}</td><td${heatStyle(Math.round(c.iT))}>${Math.round(c.iT)}</td><td${heatStyle(Math.round(c.iP))}>${Math.round(c.iP)}</td><td${heatStyle(Math.round(c.iD))}>${Math.round(c.iD)}</td><td${heatStyle(Math.round(c.iG))}>${Math.round(c.iG)}</td><td>${mArrow(c.mor)}</td><td${heatStyle(en)}>${en}%</td>
+   <td>${b?`<span class="err">Blessé jusqu’au ${fmt(p.inj.until)}</span>`:`<select ${applied?'disabled':''} onchange="luSet('${esc(id)}',${cur.season},${cur.n},'${esc(p.id)}',this.value)"><option value="">—</option><option value="T" ${r==='T'?'selected':''}>Titulaire</option><option value="S" ${r==='S'?'selected':''}>Remplaçant</option></select>`}</td></tr>`}).join('')}</table></div>
+  <p class="hint ${e.length?'err':'ok'}">${e.length?'À corriger : '+e.join(' · '):'Feuille de match valide : 5 titulaires dont un gardien, 3 remplaçants.'} L’énergie et le moral sont calculés à la date de référence de l’onglet « Mon équipe » ; le MJ vérifie les disponibilités à la date du match.</p>
+  ${lerr?`<p class="err"><b>${esc(lerr)}</b></p>`:''}${lmsg?`<p class="ok"><b>${esc(lmsg)}</b></p>`:''}
+  ${applied?'':`<button class="pri" ${lbusy||e.length?'disabled':''} onclick="luSave('${esc(id)}',${cur.season},${cur.n})">${lbusy?'Envoi…':o?'Mettre à jour la composition':'Envoyer la composition'}</button>`}</section>`}).join('')}
 function vContracts(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.length)return '';
  return mt.map(id=>{const ps=U.players.filter(p=>p.team===id).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   return `<section class="card"><h2>${esc(tn(id))} · contrats</h2><div class="wrap"><table><tr><th>Joueur</th><th class="c">Salaire</th><th class="c">Durée</th><th class="c">Restant</th><th>Clause</th><th>Option</th></tr>
@@ -345,13 +382,13 @@ function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
 /* ---------- rendu ---------- */
 function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes']];
- if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
+ if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);if(logged&&myTeams().some(id=>isRole('coach',id)))tabs.push(['compo','Composition']);if(logged&&myTeams().some(id=>isRole('gm',id)))tabs.push(['contrats','Contrats']);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
+ else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vMine,contrats:vContracts,compo:vLineup,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
