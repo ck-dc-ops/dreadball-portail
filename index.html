@@ -117,7 +117,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 <script>
 const CLOUD={url:'https://nyxvldxktusbvjtitdjh.supabase.co',key:'sb_publishable_3_ErA6PAPIU7BI2Q0FXrOA_XQSZMiAD',domain:'dreadball.game'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const D={teams:[],cal:{},matches:[],loaded:false,err:''},U={tok:null,ref:null,exp:0,name:null,roles:[],players:[],state:{},contract:{},notes:{}};
+const D={teams:[],cal:{},matches:[],loaded:false,err:''},U={tok:null,ref:null,exp:0,name:null,roles:[],players:[],med:[],state:{},contract:{},notes:{}};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 let ORD={},LU={},selM={},lmsg='',lerr='',lbusy=false,lastU='',tab='classement',season=null,openTeam=null,err='',busy=false;
 /* ---------- accès réseau ---------- */
@@ -137,7 +137,9 @@ async function loadPublic(){try{const [t,c,m]=await Promise.all([all('teams','id
   const ss=seasons();if(season==null||!ss.includes(season))season=ss.length?ss[ss.length-1]:null}catch(e){D.err=String(e.message)}}
 async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/memberships?select=role,team_id');
   const mine=U.roles.some(r=>r.team_id)||U.roles.some(r=>r.role==='mj');
-  if(mine){const [p,s]=await Promise.all([all('players','id,team_id,data','id'),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
+  if(mine){const full=isRole('coach')||isRole('gm');const [p,s]=await Promise.all([full?all('players','id,team_id,data','id'):Promise.resolve([]),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
+   try{const ts=await all('team_staff','team_id,data','team_id');STAFF=Object.fromEntries(ts.map(r=>[r.team_id,(r.data||{}).members||[]]));syncStaff()}catch(e){}
+   U.med=[];if(isRole('medical')){try{const m=await all('medical','player_id,team_id,data','player_id');U.med=m.map(r=>({...r.data,id:r.player_id,team:r.team_id,s:r.data.s||{}}))}catch(e){}}
    if(isRole('gm')){const [c,n]=await Promise.all([all('player_contract','player_id,data','player_id'),all('team_notes','team_id,notes','team_id')]);U.contract=Object.fromEntries(c.map(r=>[r.player_id,r.data]));U.notes=Object.fromEntries(n.map(r=>[r.team_id,r.notes]))}
    U.players=U.players.map(p=>({...p,s:p.s||{},x:{...(p.x||{}),...(U.contract[p.id]||{})},...(U.state[p.id]||{})}));
    await loadStats();await loadOrders();await loadTrain();loadSP()}}catch(e){err=String(e.message)}}
@@ -225,6 +227,34 @@ function vTeam(id){const t=T(id),x=t.x||{},cur=curSeason(),rk=standings(season).
  <h4 style="margin:.9rem 0 .3rem">Staff</h4><div class="fss" style="max-width:420px">${st('Coach',esc(t.coach||'–'))}${st('Capitaine',esc(cap||'–'))}</div>
  <h4 style="margin:.9rem 0 .3rem">Effectif${rows?' ('+rows.length+')':''}</h4>
  ${rows?`<div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Rôle</th><th>État</th></tr>${rows.map(p=>{const b=p.inj&&p.inj.until>refDate;return `<tr><td>${esc(p.num??'')}</td><td>${ibtn('u',p.id,p.name)}${esc(p.name)}${p.name&&p.name===cap?' <span class="chip">Capitaine</span>':''}</td><td>${esc(p.role||'')}</td><td class="${b?'err':'ok'}">${b?'Blessé · retour '+esc(String(p.inj.until).split('-').reverse().join('/')):'Apte'}</td></tr>`}).join('')||'<tr><td colspan="4" class="hint">Aucun joueur dans cette équipe.</td></tr>'}</table></div>`:'<p class="hint">Chargement…</p>'}</section>`}
+/*MED-BEGIN*/
+/* ---------- Médical : catalogue, staff, effets ---------- */
+const MED_SK=[['diag','Diagnostic'],['soins','Soins'],['kine','Kiné'],['psy','Psychologie'],['prev','Prévention']];
+let STAFF={},FX={};
+const FX0={diag:0,soins:0,kine:0,psy:0,prev:0,n:0};
+const medAgg=(l,k)=>1-(l||[]).reduce((q,m)=>q*(1-Math.max(0,Math.min(100,+m[k]||0))/100),1);   /* cumul à rendements décroissants : 60 + 50 → 80 */
+function syncStaff(){FX={};Object.keys(STAFF).forEach(t=>{const l=STAFF[t]||[];FX[t]={n:l.length,...Object.fromEntries(MED_SK.map(([k])=>[k,medAgg(l,k)]))}})}
+const medFx=t=>FX[t]||FX0;
+/* s = gravité 0 légère · 1 moyenne · 2 grave · 3 très grave ; d = durée en jours ; t = phy (physique) ou men (mental) ; seq = risque de séquelle ; m = malus de performance (troubles mentaux) */
+const INJ_CAT=[
+ {id:'contusion',n:'Contusion',z:'Jambe',t:'phy',s:0,d:[2,4]},{id:'foulure',n:'Foulure',z:'Cheville',t:'phy',s:0,d:[2,5]},{id:'crampe',n:'Crampe sévère',z:'Muscle',t:'phy',s:0,d:[2,3]},
+ {id:'hematome',n:'Hématome',z:'Cuisse',t:'phy',s:0,d:[3,5]},{id:'choc_epaule',n:'Choc à l’épaule',z:'Épaule',t:'phy',s:0,d:[2,5]},{id:'ecorchure',n:'Plaie superficielle',z:'Corps',t:'phy',s:0,d:[2,4]},
+ {id:'elongation',n:'Élongation',z:'Cuisse',t:'phy',s:1,d:[6,12]},{id:'entorse_che',n:'Entorse de la cheville',z:'Cheville',t:'phy',s:1,d:[7,14]},{id:'commotion_l',n:'Commotion légère',z:'Tête',t:'phy',s:1,d:[6,10]},
+ {id:'tendinite',n:'Tendinite',z:'Genou',t:'phy',s:1,d:[8,14]},{id:'contusion_p',n:'Contusion profonde',z:'Côtes',t:'phy',s:1,d:[6,11]},{id:'entorse_poi',n:'Entorse du poignet',z:'Poignet',t:'phy',s:1,d:[7,13]},
+ {id:'dechirure',n:'Déchirure musculaire',z:'Cuisse',t:'phy',s:2,d:[15,30]},{id:'entorse_gen',n:'Entorse du genou',z:'Genou',t:'phy',s:2,d:[18,32]},{id:'fracture_doi',n:'Fracture du doigt',z:'Main',t:'phy',s:2,d:[15,25]},
+ {id:'luxation',n:'Luxation de l’épaule',z:'Épaule',t:'phy',s:2,d:[20,35],seq:.05},{id:'commotion_g',n:'Commotion cérébrale',z:'Tête',t:'phy',s:2,d:[15,30],seq:.04},{id:'cotes',n:'Côtes cassées',z:'Thorax',t:'phy',s:2,d:[18,32]},
+ {id:'croises',n:'Rupture des ligaments croisés',z:'Genou',t:'phy',s:3,d:[60,90],seq:.35},{id:'fracture_jam',n:'Fracture de la jambe',z:'Jambe',t:'phy',s:3,d:[45,75],seq:.2},{id:'achille',n:'Rupture du tendon d’Achille',z:'Cheville',t:'phy',s:3,d:[60,90],seq:.3},
+ {id:'fracture_ouv',n:'Fracture ouverte',z:'Bras',t:'phy',s:3,d:[40,70],seq:.2},{id:'trauma_cr',n:'Traumatisme crânien grave',z:'Tête',t:'phy',s:3,d:[45,90],seq:.4},{id:'vertebre',n:'Fracture vertébrale',z:'Dos',t:'phy',s:3,d:[70,90],seq:.5},
+ {id:'stress',n:'Stress de compétition',z:'Mental',t:'men',s:0,d:[4,10],m:3},{id:'confiance',n:'Perte de confiance',z:'Mental',t:'men',s:1,d:[7,18],m:6},{id:'anxiete',n:'Anxiété',z:'Mental',t:'men',s:1,d:[10,25],m:8},
+ {id:'trauma_psy',n:'Choc psychologique',z:'Mental',t:'men',s:2,d:[15,35],m:10},{id:'burnout',n:'Burn-out',z:'Mental',t:'men',s:2,d:[20,45],m:12},{id:'depression',n:'Dépression',z:'Mental',t:'men',s:3,d:[40,90],m:16}];
+const SEV_N=['Légère','Moyenne','Grave','Très grave'];
+const injById=id=>INJ_CAT.find(x=>x.id===id);
+const injPick=(s,t)=>{const l=INJ_CAT.filter(x=>x.s===s&&x.t===(t||'phy'));return l[Math.floor(Math.random()*l.length)]};
+/* durée réelle : les soins (ou la psychologie pour le mental) raccourcissent jusqu'à 30 % */
+const injDays=(e,tid)=>{const f=medFx(tid),r=e.d[0]+Math.random()*(e.d[1]-e.d[0]);return Math.max(1,Math.round(r*(1-.3*(e.t==='men'?f.psy:f.soins))))};
+const MAL_KEYS=['SANG_FROID','DECISION','PERCEPTION','DISCIPLINE','INSPIRATION','LEADERSHIP'];
+const malPts=(p,d)=>p.mal&&(!d||!p.mal.until||p.mal.until>=d)?+p.mal.pts||0:0;
+/*MED-END*/
 /*TRAIN-ENGINE-BEGIN*/
 const TR_GRP={};
 ['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE'].forEach(a=>TR_GRP[a]='phy');
@@ -277,7 +307,7 @@ function trSlotStim(p,slot,eff,teamTrain,ind){const o={},ax=slot.axis,A=(TR_AX[a
  if(ind&&p.s[ind.a]!=null)o[ind.a]=(o[ind.a]||0)+.5*trI(ind.int).xp*eff;
  return o}
 /* simule le plan d'un joueur : XP, énergie jour par jour, risque de blessure */
-function trWeek(p,plan,en0,inj){const pl=trNorm(plan),k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500),endF=1.25-((p.s.ENDURANCE??50)/250),fr=Math.max(.5,(p.s.FRAGILITE??50)/50);
+function trWeek(p,plan,en0,inj){const pl=trNorm(plan),fx=medFx(p.team),k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500)*(1+.35*fx.kine),endF=1.25-((p.s.ENDURANCE??50)/250),fr=Math.max(.5,(p.s.FRAGILITE??50)/50);
  let e=en0==null?100:en0,risk=0;const stim={},trail=[];
  pl.slots.forEach(sl=>{const gk=p.role==='Gardien',ind=inj?null:sl.focus[p.id],indRest=ind&&TR_REST[ind.a]?ind.a:null,indTrain=ind&&!TR_REST[ind.a]?ind:null,teamRest=TR_REST[sl.axis]?sl.axis:(!gk&&sl.axis==='gar'?'recup':null);
   /* blessé : repos complet forcé ; joueur de champ un jour « gardiens » : récupération ; gardien : toujours ses stats de gardien */
@@ -287,7 +317,7 @@ function trWeek(p,plan,en0,inj){const pl=trNorm(plan),k=(.09+(p.s.RECUPERATION??
   e=Math.max(0,e-c);if(rest)e+=TR_REST[rest].g*(100-e);
   if(c>0)risk+=Math.pow(c/25,1.6)*.08*fr*(e<40?1+(40-e)/20:1);
   e=100-(100-e)*Math.exp(-k);trail.push(Math.round(e))});
- return {stim,enEnd:e,trail,risk:Math.min(.5,risk)}}
+ return {stim,enEnd:e,trail,risk:Math.min(.5,risk*(1-.3*fx.prev))}}
 /* récapitulatif des 5 jours : une ligne par joueur */
 function trRecapHtml(plan,ps,o){const pl=trNorm(plan),ix={demi:'½',normal:'×1',intense:'×1,5',double:'×2'},sh=x=>TR_REST[x]?TR_REST[x].l.replace('Récupération active','Récup.').replace('Repos complet','Repos'):o.lab(x),
  tl=s=>TR_REST[s.axis]?sh(s.axis):TR_AX[s.axis].l.replace(' (les autres récupèrent)','')+' '+ix[s.int];
@@ -337,10 +367,10 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fmt=d=>String(d).split('-').reverse().join('/');
 const daysB=(a,b)=>Math.max(0,Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5));
 const tempAdj=p=>{const t=(p.temp||'').toLowerCase();return /émotif|anxieux|stress|impulsif|imprévisible|exalté/.test(t)?-6:/serein|calme|stoïque|impassible|glacial|sagesse|posé|déterminé|froid/.test(t)?6:0};
-const mntOf=p=>clamp(p.s.MENTAL??(.3*(p.s.SANG_FROID??50)+.25*(p.s.DISCIPLINE??50)+.2*(p.s.LEADERSHIP??50)+.15*(p.s.LOYAUTE??50)+.1*(p.s.GESTION_MEDIAS??50)+tempAdj(p)),1,99);
+const mntOf=p=>clamp((p.s.MENTAL??(.3*(p.s.SANG_FROID??50)+.25*(p.s.DISCIPLINE??50)+.2*(p.s.LEADERSHIP??50)+.15*(p.s.LOYAUTE??50)+.1*(p.s.GESTION_MEDIAS??50)+tempAdj(p)))-malPts(p,refDate),1,99);
 const baseMor=p=>65+(mntOf(p)-60)/8;
 const morAt=(p,d)=>{const b=baseMor(p),m=p.mor??b,n=p.asof?daysB(p.asof,d):0;return b+(m-b)*Math.exp(-n*.05)};
-const enAt=(p,d)=>{const e=p.en??100,n=p.asof?daysB(p.asof,d):0,k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500);return 100-(100-e)*Math.exp(-k*n)};
+const enAt=(p,d)=>{const e=p.en??100,n=p.asof?daysB(p.asof,d):0,k=(.09+(p.s.RECUPERATION??50)/450)*(.9+(p.s.RESISTANCE??50)/500)*(1+.35*medFx(p.team).kine);return 100-(100-e)*Math.exp(-k*n)};
 const MLV=[[80,'#1f9d55',0,'Excellent'],[65,'#6cc04a',45,'Bon'],[50,'#e3b505',90,'Correct'],[35,'#f08a24',135,'Bas'],[0,'#d64545',180,'Très bas']];
 const mArrow=m=>{const l=MLV.find(x=>m>=x[0])||MLV[4];return `<svg width="18" height="18" viewBox="0 0 24 24" role="img" aria-label="Moral ${l[3]}" style="transform:rotate(${l[2]}deg);vertical-align:-4px"><title>Moral ${Math.round(m)} · ${l[3]}</title><path d="M12 21V5M5 12l7-7 7 7" fill="none" stroke="${l[1]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
 const ADJ=[
@@ -355,7 +385,7 @@ const ADJ=[
  [/overheat|émotif|stress|anxieux/,'ctl',-5]];
 const numOf=v=>{const m=String(v??'').replace(',','.').match(/\d+(\.\d+)?/);return m?+m[0]:null};
 function sizeOf(p){const x=p.x||{},h=numOf(x.TAILLE),w=numOf(x.POIDS);return{ok:h!=null&&w!=null,h,w,zh:h!=null?clamp((h-178)/26,-2,2):0,zw:w!=null?clamp((w-83)/29,-2,2):0}}
-function mk(p,d){const s=k=>p.s[k]??50,o={id:p.id,name:p.name,role:p.role,pos:p.role==='Gardien'?'G':'J',e:d?enAt(p,d):100,played:false,
+function mk(p,d){const mp=malPts(p,d),s=k=>(p.s[k]??50)-(mp&&MAL_KEYS.includes(k)?mp:0),o={id:p.id,name:p.name,role:p.role,pos:p.role==='Gardien'?'G':'J',e:d?enAt(p,d):100,played:false,
  st:{t:0,tc:0,tf:0,bk:0,b:0,pd:0,ar:0,it:0,p:0,pr:0,pl:0,pq:0,pqt:0,bl:0,blt:0,dr:0,drt:0,co:0,m:0,pp:{}},
  att:.6*s('FINITION')+.2*s('DECISION')+.2*s('SANG_FROID'),pas:.5*s('PASSE')+.2*s('DECISION')+.15*s('PERCEPTION')+.15*s('INSPIRATION'),
  def:.35*s('INTERCEPTION')+.25*s('ANTICIPATION')+.25*s('DEFENSE')+.15*s('PERCEPTION'),gar:.5*s('ARRET')+.3*s('REFLEXES')+.2*s('ANTICIPATION'),
@@ -548,9 +578,9 @@ function vTable(base){const C=new Map(U.players.map(p=>[p.id,mk(p)])),all=pcols(
 const legend=()=>`<span class="lgd" style="background:linear-gradient(90deg,${HA.map(a=>a[1]+' '+Math.round((a[0]-20)/76*100)+'%').join(',')})"></span>`;
 let sub='effectif',hubSel=null;
 const hubTeam=()=>myTeams()[0];
-function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),a=[['effectif','Effectif']];if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(gm)a.push(['contrats','Contrats']);return a}
-function vHub(){const tabs=hubTabs();if(!tabs.some(x=>x[0]===sub))sub='effectif';const tc=col(T(hubTeam())),st=tc?`style="--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}"`:'';
- const body={effectif:vMine,compo:vLineup,entrainement:vTrain,archives:vArchives,contrats:vContracts}[sub]();
+function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),me=t.some(id=>isRole('medical',id)),a=[];if(co||gm)a.push(['effectif','Effectif']);if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(me)a.push(['medical','Médical']);if(gm)a.push(['contrats','Contrats']);return a}
+function vHub(){const tabs=hubTabs();if(!tabs.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucun module n’est encore disponible pour ton rôle.</p></section>`;if(!tabs.some(x=>x[0]===sub))sub=tabs[0][0];const tc=col(T(hubTeam())),st=tc?`style="--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}"`:'';
+ const body={effectif:vMine,compo:vLineup,entrainement:vTrain,archives:vArchives,medical:vMedical,contrats:vContracts}[sub]();
  return `<div class="teamzone" ${st}><div class="hub">${tabs.length>1?tabs.map(([k,l])=>`<button class="${sub===k?'on':''}" onclick="sub='${k}';draw()">${l}</button>`).join(''):''}</div>${body}</div>`}
 function vMine(){const mt=myTeams();if(!mt.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucune équipe n’est rattachée à ton compte.</p></section>`;
  return mt.map(id=>{const t=T(id),ps=U.players.filter(p=>p.team===id);
@@ -628,6 +658,20 @@ function vTrain(){const mt=myTeams().filter(id=>isRole('coach',id));if(!mt.lengt
   <button class="pri" ${tbusy?'disabled':''} onclick="tpSave('${esc(id)}')">${tbusy?'Envoi…':pend?'Mettre à jour le plan':'Envoyer le plan'}</button>
   <h3 style="margin-top:1.2rem">Évolutions récentes</h3>
   <div class="wrap"><table class="rt"><tr><th>Date</th><th>Joueur</th><th>Origine</th><th>Changements</th></tr>${rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${esc(r.name||'')}</td><td>${r.src==='match'?'Match '+(r.mnum||''):r.src==='retraite'?'—':r.src==='age'?'Âge':'Entraînement'}</td><td>${r.items.map(evChip).join('')}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Aucune évolution pour l’instant.</td></tr>'}</table></div></section>`}).join('')}
+const MSK=[['diag','Diagnostic'],['soins','Soins'],['kine','Kiné'],['psy','Psychologie'],['prev','Prévention']];
+function vMedical(){const mt=myTeams().filter(id=>isRole('medical',id));if(!mt.length)return '';
+ return mt.map(id=>{const t=T(id),ps=U.med.filter(p=>p.team===id).sort((a,b)=>(+a.num||99)-(+b.num||99)),st=STAFF[id]||[],f=medFx(id);
+  const hurt=ps.filter(p=>p.inj&&p.inj.until>=refDate).length+ps.filter(p=>p.mal&&p.mal.until>=refDate).length;
+  const est=p=>{if(p.inj&&p.inj.until>=refDate)return `${CROSS} <b>${esc(p.inj.name||'Blessure')}</b>${p.inj.zone?' · '+esc(p.inj.zone):''}<br><small>${esc(p.inj.sev||'')} · retour le ${fmt(p.inj.until)}</small>`;if(p.mal&&p.mal.until>=refDate)return `🧠 <b>${esc(p.mal.name)}</b><br><small>${esc(p.mal.sev||'')} · malus −${p.mal.pts} · jusqu’au ${fmt(p.mal.until)}</small>`;return '<span class="ok">Apte</span>'};
+  return `<section class="card"><div class="row" style="margin-bottom:.6rem">${logo(id,'big')}<h2 style="margin:0">${esc(t.name)} · médical</h2></div>
+  <p class="hint">Suivi de l’effectif : état, énergie, moral et capacités de récupération. ${hurt?`<b>${hurt}</b> joueur(s) touché(s).`:'Aucun joueur touché.'}</p>
+  <div class="wrap"><table class="rt"><tr><th>#</th><th>Joueur</th><th>Poste</th><th>Âge</th><th>État</th><th>Énergie</th><th>Moral</th><th>Mental</th><th>Récup.</th><th>Résist.</th><th>Endur.</th><th>Fragilité</th><th>Historique</th></tr>
+  ${ps.map(p=>{const en=Math.round(enAt(p,refDate)),mo=morAt(p,refDate),g=k=>p.s[k]??'';
+   return `<tr><td>${esc(p.num??'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.role||'')}</td><td>${esc(p.age||'')}</td><td>${est(p)}</td><td${heatStyle(en)}>${en}%</td><td>${mArrow(mo)}</td><td${heatStyle(Math.round(mntOf(p)))}>${Math.round(mntOf(p))}</td><td${heatStyle(g('RECUPERATION'))}>${g('RECUPERATION')}</td><td${heatStyle(g('RESISTANCE'))}>${g('RESISTANCE')}</td><td${heatStyle(g('ENDURANCE'))}>${g('ENDURANCE')}</td><td${heatStyle(g('FRAGILITE'),true)}>${g('FRAGILITE')}</td>
+   <td>${(p.injlog||[]).length?`<details><summary>${p.injlog.length}</summary>${p.injlog.map(x=>`<div><small>${fmt(x.date)} · ${esc(x.n)} (${esc(x.s)}, ${x.days} j)</small></div>`).join('')}</details>`:'<span class="hint">–</span>'}</td></tr>`}).join('')}</table></div>
+  <h3 style="margin-top:1.2rem">Staff médical</h3>
+  <div class="wrap"><table class="rt"><tr><th>Membre</th>${MSK.map(([k,n])=>`<th>${n}</th>`).join('')}</tr>${st.map(m=>`<tr><td><b>${esc(m.name)}</b></td>${MSK.map(([k])=>`<td${heatStyle(m[k]??0)}>${m[k]??0}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="6" class="hint">Aucun membre du staff n’est encore enregistré par le MJ.</td></tr>'}</table></div>
+  ${st.length?`<p class="hint">Effets cumulés de l’équipe : <b>Soins</b> −${Math.round(30*f.soins)} % de durée des blessures · <b>Kiné</b> +${Math.round(35*f.kine)} % de récupération d’énergie · <b>Prévention</b> −${Math.round(30*f.prev)} % de blessures · <b>Psychologie</b> −${Math.round(30*f.psy)} % de durée des troubles mentaux.</p>`:''}</section>`}).join('')}
 function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class="hint">Réservé aux membres des équipes. Identifiant et mot de passe fournis par le MJ.</p>
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
