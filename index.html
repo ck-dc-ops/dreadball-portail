@@ -710,8 +710,9 @@ let MRO={},MPL={},mmsg='',merr='',mbusy=false;
 async function loadMedOrders(){MRO={};MPL={};const ts=myTeams().filter(id=>isRole('medical',id));if(!ts.length)return;const q=encodeURIComponent(ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(','));
  const o=await all('orders','*','created_at.desc','kind=eq.medical&team_id=in.('+q+')').catch(()=>[]);o.forEach(r=>{if(!MRO[r.team_id]||(r.status==='pending'&&MRO[r.team_id].status!=='pending'))MRO[r.team_id]=r})}
 /* décision effective d'un joueur : brouillon > ordre en attente > état actuel, ramenée à ce qui a un sens pour son état */
-function mdEff(tid,p){const o=MRO[tid],pend=o&&o.status==='pending'?((o.payload||{}).pl||{})[p.id]:null,cur={tx:(p.inj&&p.inj.tx)||(p.mal&&p.mal.tx)||'',med:(p.inj&&p.inj.med)||'',iso:!!(p.inj&&p.inj.iso),play:(p.inj&&p.inj.play)||'',pre:(p.medx&&p.medx.pre)||''},
-  r={...cur,...(pend||{}),...((MPL[tid]||{})[p.id]||{})},k=medKind(p,refDate),e=p.inj&&injById(p.inj.kind),z={};
+function mdEff(tid,p){const o=MRO[tid],pl=o&&o.status==='pending'?((o.payload||{}).pl||{}):null,cur={tx:(p.inj&&p.inj.tx)||(p.mal&&p.mal.tx)||'',med:(p.inj&&p.inj.med)||'',iso:!!(p.inj&&p.inj.iso),play:(p.inj&&p.inj.play)||'',pre:(p.medx&&p.medx.pre)||''},
+  /* une ordonnance en attente décrit l'état voulu de toute l'équipe : un joueur qui n'y figure pas n'a plus de prescription */
+  r={...(pl?{tx:'',med:'',iso:false,play:'',pre:''}:cur),...(pl?(pl[p.id]||{}):{}),...((MPL[tid]||{})[p.id]||{})},k=medKind(p,refDate),e=p.inj&&injById(p.inj.kind),z={};
  if(k==='phy'){z.tx=txOK(p,r.tx)?r.tx:'repos';z.play=PLAY[r.play]&&playOK(p)?r.play:''}
  else if(k==='ill'){z.med=TXV[r.med]?r.med:'aucun';if(e&&e.c)z.iso=!!r.iso}
  else if(k==='men'){z.tx=TXM[r.tx]?r.tx:''}
