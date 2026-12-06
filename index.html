@@ -304,7 +304,11 @@ const TR_GRP={};
 ['ARRET','REFLEXES','ANTICIPATION'].forEach(a=>TR_GRP[a]='gar');
 const TR_GN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien'};
 const TR_YEAR=4.35;            /* cycles hebdomadaires par année Dreadcast (1 mois réel = 1 an) */
-const TR_RET=37;               /* âge à partir duquel la retraite est proposée */
+const TR_RET=47;               /* âge à partir duquel la retraite est proposée (forcée à TR_RET+4) */
+const AGE_MIN=15;              /* âge minimal d'un joueur */
+const AGE_DAYS=30.44;          /* jours réels pour 1 an Dreadcast (1 mois réel = 1 an) */
+const AGE_STRETCH=.75;         /* étalement des courbes de carrière : 1 an réel de jeu = .75 an « biologique » */
+const bioAge=a=>a<=AGE_MIN?a:AGE_MIN+(a-AGE_MIN)*AGE_STRETCH;
 const lerp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,b]=[pts[i-1],pts[i]];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return pts[pts.length-1][1]};
 /* courbe d'âge : >0 = peut progresser, <0 = déclin */
 const TR_CURVE={
@@ -313,16 +317,16 @@ const TR_CURVE={
  gk:[[15,.8],[22,1],[28,.5],[32,0],[35,-.25],[38,-.7],[42,-1.2]],   /* gardien : apogée vers 32 ans */
  gkr:[[15,.8],[22,1],[28,.4],[31,0],[34,-.3],[37,-.8],[42,-1.3]],  /* ses réflexes déclinent un peu plus tôt */
  men:[[15,.1],[20,.3],[25,.7],[30,1],[34,1],[37,.5],[40,0],[44,-.4]]};
-const ageG=(grp,age)=>lerp(age,TR_CURVE[grp==='gar'?'tec':grp]);
+const ageG=(grp,age)=>lerp(bioAge(age),TR_CURVE[grp==='gar'?'tec':grp]);
 const trSp=()=>(typeof S!=='undefined'&&S.tr&&+S.tr.speed>0)?+S.tr.speed:1;
 const trMean=p=>{const v=Object.keys(TR_GRP).map(a=>p.s[a]).filter(x=>x!=null&&!isNaN(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:50};
 /* potentiel par défaut (si le MJ n'en a pas fixé) : niveau actuel + marge liée à la jeunesse */
-const potDef=p=>{const a=+p.age||25;return Math.max(30,Math.min(95,Math.round(trMean(p)+Math.max(0,28-a)*1.5+8)))};
+const potDef=p=>{const a=bioAge(+p.age||25);return Math.max(30,Math.min(95,Math.round(trMean(p)+Math.max(0,28-a)*1.5+8)))};
 const potOf=p=>p.pot!=null&&p.pot!==''?+p.pot:potDef(p);
 const potRate=pot=>.55+.9*Math.pow(pot/100,1.4);          /* 40→.8 · 70→1.2 · 95→1.4 */
 const ceilOf=(p,a,mean)=>potOf(p)+Math.max(-12,Math.min(18,.8*((p.s[a]||50)-mean)));
 const stp=(cur,ceil)=>Math.max(0,Math.min(1,(ceil-cur)/18));   /* ralentit près du plafond */
-const KNAT_UP=.4,KNAT_DN=2.3;  /* pts/an à |g|=1 */
+const KNAT_UP=1,KNAT_DN=2.3;  /* pts/an à |g|=1 */
 const TR_INT={demi:{l:'Demi-intensité',xp:.55,c:2},normal:{l:'Normale',xp:1,c:5},intense:{l:'Intense',xp:1.35,c:9},double:{l:'Double intensité',xp:1.6,c:15}};
 const trI=k=>TR_INT[k]||TR_INT[k==='leger'?'demi':'normal'];
 const TR_REST={repos:{l:'Repos complet',g:.5},recup:{l:'Récupération active',g:.28}};
@@ -393,6 +397,8 @@ function trDelta(p,stim,dt,opt){const age=opt&&opt.age!=null?opt.age:(+p.age||25
   d[a]=v*trSp()});
  if(p.s.FRAGILITE!=null){const gp=ageG('phy',age),rs=(stim&&stim.RESISTANCE)||0;d.FRAGILITE=-(dt||0)*(gp<0?KNAT_DN*.7*gp:KNAT_UP*.25*gp)-rs*.1}
  return d}
+/* part due à l'entraînement seul : ce que le cycle ajoute (progression ciblée, frein au déclin) par rapport à l'évolution naturelle, qui suit le temps réel (natSync) */
+function trDeltaTrain(p,stim,dt,opt){const a=trDelta(p,stim,dt,opt),b=trDelta(p,null,dt,opt),d={};Object.keys(a).forEach(k=>d[k]=a[k]-(b[k]||0));return d}
 /* ajoute d à p.xp puis convertit en points entiers ; renvoie [{a,from,to}] */
 function trCommit(p,d){p.xp=p.xp||{};const ch=[];
  Object.keys(d).forEach(a=>{if(p.s[a]==null||!isFinite(d[a]))return;if(p.xp[a]===undefined)p.xp[a]=(trHash(p.id+a)%100)/100-.5;p.xp[a]=p.xp[a]+d[a];
