@@ -826,7 +826,7 @@ const lgLvl=id=>0; /* niveau de repérage (0 = aucun) : sera alimenté par le mo
 const lgCt=p=>p.ct?`${money(p.ct.sal)} / an · ${p.ct.left} an${p.ct.left>1?'s':''}`:'';
 function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';
  const t=p.team?D.teams.find(z=>z.id===p.team):null,rv=lgRev(p)||{s:{}},V=k=>rv.s&&rv.s[k]!=null?rv.s[k]:null,Q='<b style="opacity:.5" title="Non repéré">???</b>';
- const chips=[p.role,p.statut,p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
+ const chips=[p.role,p.team?p.statut:'',p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
  const mine=myTeams().filter(x=>isRole('gm',x)),fa=!p.team;
  const btn=fa&&mine.length?(CORD.some(r=>r.status==='pending'&&(r.payload||{}).act==='faoffer'&&r.payload.pid===id)?'<span class="hint">Offre en attente du MJ</span>':`<button class="pri" onclick="faOpen('${esc(mine[0])}','${esc(id)}')">Proposer un contrat</button>`):'';
  const row=k=>{const v=V(k);return `<div class="fr2"><span>${lbl(k)}</span>${v==null?Q:`<b${heatStyle(v,k==='FRAGILITE')}>${esc(v)}</b>`}</div>`};
@@ -837,7 +837,6 @@ function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p clas
   <div class="fm">${t?esc(t.name):'Agent libre'}${p.nick?` · « ${esc(p.nick)} »`:''}</div><div class="chips">${chips}</div></div></div>
   <div class="fst"><div class="ft"><span>Moral</span>${Q}</div><div class="ft"><span>Énergie</span>${Q}</div><div class="ft"><span>État</span>${Q}</div></div>
   <button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>
-  ${btn?`<p style="margin:.4rem 0">${btn}</p>`:''}
   <div class="fk">${tile('Attaque','Finition, Sang-froid, Décision, Agilité…')}${tile('Passe','Passe, Décision, Contrôle, Dextérité…')}${tile('Défense','Plaquage, Force, Interception, Défense…')}${tile('Gardien','Réflexes, Arrêt, Anticipation')}</div>
   <div class="fa">${grp('Physique',['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FRAGILITE'])}${grp('Technique',['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'])}${grp('Mental',['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','LOYAUTE','GESTION_MEDIAS','GESTION_FANS'],`<div class="fr2"><span>Mental (calculé)</span>${Q}</div>`)}${grp('Gardien',['ARRET','REFLEXES','ANTICIPATION'])}</div>
   <div class="fb"><div><h4>Profil</h4><p class="hint">Tempérament : ${rv.temp?esc(rv.temp):'???'}<br>Spécialités : ???</p>${ctT?`<h4>Contrat</h4><div class="fss">${ctT}</div>`:''}</div>
@@ -857,7 +856,7 @@ function vLeague(){const L=U.lg||[],mt=myTeams().filter(id=>isRole('gm',id)),q=L
 let LSK='name',LSD=1;
 const lgRev=p=>(U.rev||{})[p.id]||null; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
 function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?r.s[k]:''};
- const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'statut',l:'Statut',t:1,g:p=>p.statut||''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
+ const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'statut',l:'Statut',t:1,g:p=>p.team?p.statut||'':''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
   {k:'tai',l:'Taille (cm)',t:0,g:p=>{const n=parseFloat(String(p.h||'').replace(',','.'));return isNaN(n)?'':n<3?Math.round(n*100):n}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const n=parseFloat(String(p.w||'').replace(',','.'));return isNaN(n)?'':n}},
   {k:'csal',l:'Salaire / an',t:0,g:p=>p.ct?p.ct.sal:''},{k:'cleft',l:'Années restantes',t:0,g:p=>p.ct?p.ct.left:''}];
  const hid=[{k:'cT',l:'Attaque',g:R('_T')},{k:'cP',l:'Passe',g:R('_P')},{k:'cD',l:'Déf.',g:R('_D')},{k:'cG',l:'Gardien',g:R('_G')},{k:'mnt',l:'Mental',g:R('_M')},...Object.keys(AB).map(k=>({k:'s_'+k,l:lbl(k),g:R(k)}))].map(c=>({...c,t:0,hid:1,heat:1}));
