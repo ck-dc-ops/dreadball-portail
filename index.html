@@ -703,7 +703,7 @@ function vTable(base){const C=new Map(U.players.map(p=>[p.id,mk(p)])),all=pcols(
   return `<td class="${c.cls||''}"${c.heat?heatStyle(v,c.k==='s_FRAGILITE'):''}>${h}</td>`};
  return `<div class="row cgs"><span class="hint" style="margin:0">Colonnes :</span>${CGL.map(([g,l])=>`<button class="${CG[g]===0?'':'on'}" onclick="togCG('${g}')">${l}</button>`).join('')}</div>
  <p class="hint">${rows.length} joueur(s). Couleurs : ${legend()} faible → excellent (88 et plus en gras ; Fragilité inversée). Clique sur le <b>i</b> d’un nom pour la fiche complète. Clique sur un en-tête pour trier.</p>
- <div class="wrap"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="sortBy('${c.k}')">${thL(c)}${sk===c.k?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ <div class="wrap tall"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="sortBy('${c.k}')">${thL(c)}${sk===c.k?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
  ${rows.map(p=>`<tr>${cols.map(c=>cell(c,p)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="hint">Aucun joueur.</td></tr>`}</table></div>`}
 const legend=()=>`<span class="lgd" style="background:linear-gradient(90deg,${HA.map(a=>a[1]+' '+Math.round((a[0]-20)/76*100)+'%').join(',')})"></span>`;
 let sub='effectif',hubSel=null;
@@ -868,7 +868,7 @@ function lgTable(rows,mt,pend){const all=lgCols(),cols=all.filter(c=>!c.hid||col
   let h=v===''?'–':c.k==='csal'?esc(money(v)):esc(v);if(c.k==='name')h=ibtn('l',p.id,p.name)+h+(!p.team&&mt.length?(pend.includes(p.id)?' <small>(offre en attente)</small>':` <button class="pri" style="margin-left:.4rem;padding:.1rem .45rem;font-size:.78em" onclick="faOpen('${esc(mt[0])}','${esc(p.id)}')">Proposer un contrat</button>`):'');if(c.k==='team'&&p.team)h=dot(p.team)+h;if(c.k==='team'&&!p.team)h='<i>Agent libre</i>';return `<td class="${c.cls||''}">${h}</td>`};
  return `<div class="row cgs"><span class="hint" style="margin:0">Colonnes :</span>${CGL.filter(([g])=>!['etat','txt'].includes(g)).map(([g,l])=>`<button class="${CG[g]===0?'':'on'}" onclick="togCG('${g}')">${l}</button>`).join('')}</div>
  <p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. Les colonnes d’évaluation sont <b>???</b> tant que le joueur n’est pas repéré ; elles se débloquent au fil des rapports du recruteur, et ne sont alors triables que pour les joueurs déjà repérés.</p>
- <div class="wrap"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="lgSort('${c.k}')">${thL(c)}${LSK===c.k?(LSD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ <div class="wrap tall"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="lgSort('${c.k}')">${thL(c)}${LSK===c.k?(LSD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
  ${rows.map(p=>`<tr>${cols.map(c=>cell(c,p)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="hint">Aucun joueur.</td></tr>`}</table></div>`}
 const cLast=(pid,act)=>CORD.find(r=>(r.payload||{}).pid===pid&&(r.payload||{}).act===act);
 const cPend=(pid,act)=>CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&(r.payload||{}).act===act);
