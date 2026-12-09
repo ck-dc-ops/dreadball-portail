@@ -108,6 +108,8 @@ header{padding-left:clamp(.6rem,1.2vw,1.4rem);padding-right:clamp(.6rem,1.2vw,1.
 .login{max-width:420px}
 ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log li{padding:.25rem 0;border-bottom:1px solid rgba(27,52,70,.8);font-weight:500}ul.log li.g{font-weight:700;color:var(--a)}
 .wrap.tall{max-height:72vh;overflow:auto}
+.trg{display:grid;grid-template-columns:1fr 1fr;column-gap:1.1rem;row-gap:.35rem}.trg>div{min-width:0}.trg .tl{order:0}.trg .tr{order:0}@media(max-width:760px){.trg{grid-template-columns:1fr}.trg .tl{order:1}.trg .tr{order:2}}
+.trr{text-transform:none;font-family:var(--bd);letter-spacing:.015em;color:var(--tx);display:grid;grid-template-columns:auto 1fr auto;gap:.6rem;align-items:center;padding:.4rem .5rem;border-bottom:1px solid rgba(25,227,255,.12);cursor:pointer}.trr.dis{opacity:.45;cursor:not-allowed}.trr input{width:1.1rem;height:1.1rem}.trr .nmx{font-size:1.05rem}.trr .sub{font-size:.9rem;color:var(--mu);text-transform:none;font-family:var(--bd)}.trr .rt2{text-align:right;font-size:.95rem}.trr .rt2 b{font-size:1.05rem;display:block}
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
 .cross{color:#ff3b3b;font-weight:900}.ar{font-style:normal;font-size:.7em;margin-left:.3rem}.ar.up{color:#4be08a}.ar.dn{color:#ff5b4b}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
@@ -138,7 +140,7 @@ async function loadPublic(){try{const [t,c,m]=await Promise.all([all('teams','id
   const ss=seasons();if(season==null||!ss.includes(season))season=ss.length?ss[ss.length-1]:null}catch(e){D.err=String(e.message)}}
 async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/memberships?select=role,team_id');
   const mine=U.roles.some(r=>r.team_id)||U.roles.some(r=>r.role==='mj');
-  if(isRole('gm')){try{const lr=await all('league_public','player_id,team_id,data','player_id');U.lg=lr.filter(r=>r.data.k!=='team').map(r=>({...r.data,id:r.player_id,team:r.team_id||''}));U.tp=Object.fromEntries(lr.filter(r=>r.data.k==='team').map(r=>[r.player_id.slice(2),r.data]));await loadTrades()}catch(e){U.lg=[]}}
+  if(isRole('gm')){try{const lr=await all('league_public','player_id,team_id,data','player_id');U.lg=lr.filter(r=>r.data.k!=='team').map(r=>({...r.data,id:r.player_id,team:r.team_id||''}));U.tp=Object.fromEntries(lr.filter(r=>r.data.k==='team').map(r=>[r.player_id.slice(2),r.data]));await loadTrades();await loadNews()}catch(e){U.lg=[]}}
   if(mine){const full=isRole('coach')||isRole('gm');const [p,s]=await Promise.all([full?all('players','id,team_id,data','id'):Promise.resolve([]),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
    try{const ts=await all('team_staff','team_id,data','team_id');STAFF=Object.fromEntries(ts.map(r=>[r.team_id,(r.data||{}).members||[]]));syncStaff()}catch(e){}
    U.med=[];if(isRole('medical')){try{const m=await all('medical','player_id,team_id,data','player_id');U.med=m.map(r=>({...r.data,id:r.player_id,team:r.team_id,s:r.data.s||{}}))}catch(e){}}
@@ -240,8 +242,7 @@ function trEval(t,X){const errs=[],R={};const g={a:t.ga||{p:[],cash:0},b:t.gb||{
   i.forEach(x=>{if(x.team!==ot)errs.push((x.name||'Un joueur')+' n’appartient plus à '+((X.tm(ot)||{}).name||ot)+'.');else if(x.nt)errs.push((x.name||'Un joueur')+' a une clause de non-échange.')});
   const so=o.reduce((u,x)=>u+(+x.sal||0),0),si=i.reduce((u,x)=>u+(+x.sal||0),0),pay=T.pay-so+si,n=T.n-o.length+i.length;
   if(n>ECO.roster)errs.push((T.name||me)+' aurait '+n+' joueurs (maximum '+ECO.roster+').');
-  if(pay>ECO.cap&&pay>T.pay)errs.push((T.name||me)+' dépasserait le plafond salarial ('+money(pay)+' > '+money(ECO.cap)+').');
-  return {team:me,out:o,inn:i,payNow:T.pay,payAfter:pay,nNow:T.n,nAfter:n,giveVal:o.reduce((u,x)=>u+(+x.val||0),0)+Math.max(0,Math.round(+out.cash||0)),cash:Math.max(0,Math.round(+out.cash||0))}};
+  return {team:me,out:o,inn:i,payNow:T.pay,payAfter:pay,over:pay>ECO.cap,nNow:T.n,nAfter:n,giveVal:o.reduce((u,x)=>u+(+x.val||0),0)+Math.max(0,Math.round(+out.cash||0)),cash:Math.max(0,Math.round(+out.cash||0))}};
  R.A=side(t.a,t.b,g.a,g.b);R.B=side(t.b,t.a,g.b,g.a);
  if(t.a===t.b)errs.push('Les deux équipes doivent être différentes.');
  if(!R.A.out.length&&!R.B.out.length&&!R.A.cash&&!R.B.cash)errs.push('Le trade est vide.');
@@ -726,9 +727,9 @@ function vTable(base){const C=new Map(U.players.map(p=>[p.id,mk(p)])),all=pcols(
 const legend=()=>`<span class="lgd" style="background:linear-gradient(90deg,${HA.map(a=>a[1]+' '+Math.round((a[0]-20)/76*100)+'%').join(',')})"></span>`;
 let sub='effectif',hubSel=null;
 const hubTeam=()=>myTeams()[0];
-function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),me=t.some(id=>isRole('medical',id)),a=[];if(co||gm)a.push(['effectif','Effectif']);if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(me)a.push(['medical','Médical']);if(gm)a.push(['contrats','Contrats'],['joueurs','Recrutement'],['trade','Trade']);return a}
+function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),me=t.some(id=>isRole('medical',id)),a=[];if(co||gm)a.push(['effectif','Effectif']);if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(me)a.push(['medical','Médical']);if(gm)a.push(['contrats','Contrats'],['joueurs','Recrutement'],['trade','Trade'],['journal','Journal']);return a}
 function vHub(){const tabs=hubTabs();if(!tabs.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucun module n’est encore disponible pour ton rôle.</p></section>`;if(!tabs.some(x=>x[0]===sub))sub=tabs[0][0];const tc=col(T(hubTeam())),st=tc?`style="--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}"`:'';
- const body={effectif:vMine,compo:vLineup,entrainement:vTrain,archives:vArchives,medical:vMedical,contrats:vContracts,joueurs:vLeague,trade:vTrade}[sub]();
+ const body={effectif:vMine,compo:vLineup,entrainement:vTrain,archives:vArchives,medical:vMedical,contrats:vContracts,joueurs:vLeague,trade:vTrade,journal:vJournal}[sub]();
  return `<div class="teamzone" ${st}><div class="hub">${tabs.length>1?tabs.map(([k,l])=>`<button class="${sub===k?'on':''}" onclick="sub='${k}';draw()">${l}</button>`).join(''):''}</div>${body}</div>`}
 function vMine(){const mt=myTeams();if(!mt.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucune équipe n’est rattachée à ton compte.</p></section>`;
  return mt.map(id=>{const t=T(id),ps=U.players.filter(p=>p.team===id);
@@ -924,31 +925,39 @@ async function trAct(id,act){const t=TR.find(z=>z.id===id);if(!t)return;const me
  if(act==='cancel'&&!confirm('Retirer ta proposition ?'))return;
  const st={accept:'agreed',refuse:'refused',cancel:'cancelled'}[act];
  try{TE=null;const d=await trHist(t,act);await send('PATCH','/rest/v1/trades?id=eq.'+encodeURIComponent(id),{status:st,turn:null,data:d,updated_at:new Date().toISOString()});await loadTrades();trMsg=act==='accept'?'Accord donné : le MJ valide le trade.':act==='refuse'?'Trade refusé et clos.':'Proposition retirée.'}catch(e){trMsg=String(e.message)}draw()}
-function trSummary(R,me){const mine=R.A.team===me?R.A:R.B,oth=mine===R.A?R.B:R.A,mv=mine===R.A?R.VA:R.VB,ov=mine===R.A?R.VB:R.VA;
+function trSummary(R,me,cm,co){cm=cm||'var(--b)';co=co||'var(--m)';const mine=R.A.team===me?R.A:R.B,oth=mine===R.A?R.B:R.A,mv=mine===R.A?R.VA:R.VB,ov=mine===R.A?R.VB:R.VA;
  const side=(S,c)=>`<div style="border:1px solid ${c};padding:.5rem .7rem;background:rgba(11,17,26,.7)"><div style="font-family:var(--dp);letter-spacing:.1em;font-size:.72rem;color:${c};text-transform:uppercase">${esc(tn(S.team))}</div>
   <div class="fr2"><span>Donne</span><b>${money(S.giveVal)}</b></div><div class="fr2"><span>Reçoit</span><b>${money(S===R.A?R.VB:R.VA)}</b></div>
-  <div class="fr2"><span>Masse salariale</span><b>${money(S.payNow)} → <span style="color:${S.payAfter>ECO.cap&&S.payAfter>S.payNow?'var(--lo)':'inherit'}">${money(S.payAfter)}</span></b></div>
+  <div class="fr2"><span>Masse salariale</span><b>${money(S.payNow)} → <span style="color:${S.over?'var(--a)':'inherit'}">${money(S.payAfter)}</span></b></div>${S.over?'<div class="hint" style="color:var(--a);margin:.1rem 0">Au-dessus du plafond : une taxe sera due à la ligue.</div>':''}
   <div class="fr2"><span>Plafond</span><b>${money(ECO.cap)}</b></div>
   <div class="fr2"><span>Effectif</span><b>${S.nNow} → <span style="color:${S.nAfter>ECO.roster?'var(--lo)':'inherit'}">${S.nAfter}</span> / ${ECO.roster}</b></div></div>`;
  const pc=Math.min(100,Math.round(R.gap/Math.max(ECO.tol,.01)*50));
- return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.6rem">${side(mine,'var(--b)')}${side(oth,'var(--m)')}</div>
+ return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.6rem">${side(mine,cm)}${side(oth,co)}</div>
  <div style="margin:.6rem 0"><div class="hint" style="margin:0">Équilibre des valeurs : ${money(mine===R.A?R.VA:R.VB)} ⇄ ${money(mine===R.A?R.VB:R.VA)} · écart <b style="color:${R.gap>ECO.tol?'var(--lo)':'var(--ok)'}">${Math.round(R.gap*100)} %</b> (toléré : ${Math.round(ECO.tol*100)} %)</div>
  <div style="height:.5rem;background:rgba(25,227,255,.08);position:relative;margin-top:.25rem"><i style="display:block;height:100%;width:${pc}%;background:${R.gap>ECO.tol?'var(--lo)':'var(--ok)'}"></i><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--a)" title="Limite tolérée"></i></div></div>
  ${R.errs.length?`<p class="err">${R.errs.map(esc).join('<br>')}</p>`:'<p style="color:var(--ok);margin:.3rem 0">Trade valide : tu peux l’envoyer.</p>'}`}
+const trC=(id,fb)=>{const c=col(T(id));return c&&lum(c)>.06?c:fb};
 function trEditor(){const me=TE.me,oth=TE.b,L=U.lg||[],mine=L.filter(p=>p.team===me).sort((x,y)=>(y.val||0)-(x.val||0)),theirs=oth?L.filter(p=>p.team===oth).sort((x,y)=>(y.val||0)-(x.val||0)):[];
- const mg=trMine(),tg=trTheirs();
- const list=(arr,side,c)=>arr.map(p=>`<label style="display:flex;flex-direction:row;align-items:center;gap:.5rem;padding:.2rem .3rem;border-bottom:1px solid rgba(25,227,255,.1)${p.nt?';opacity:.5':''}"><input type="checkbox" ${TE[side].p.includes(p.id)?'checked':''} ${p.nt?'disabled':''} onchange="trTog('${side}','${esc(p.id)}')"><span style="flex:1"><b>${esc(p.name)}</b> <small class="hint">${esc(p.role||'')} · ${p.age!=null?p.age+' ans':''}${p.nt?' · non-échange':''}</small></span><small style="text-align:right">${p.ct?money(p.ct.sal)+'/an · '+p.ct.left+' an(s)':''}<br><b style="color:${c}">${money(p.val||0)}</b></small></label>`).join('')||'<p class="hint">Aucun joueur.</p>';
- const R=oth?trEval({a:TE.a,b:TE.b,ga:TE.ga,gb:TE.gb},trX()):null;
- return `<div class="card" style="border:1px solid var(--b);box-shadow:0 0 18px rgba(25,227,255,.18)"><h3 style="margin-top:0">${TE.id?'Contre-proposition':'Nouveau trade'}</h3>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem"><div><div style="font-family:var(--dp);letter-spacing:.1em;font-size:.75rem;color:var(--b);text-transform:uppercase;margin-bottom:.3rem">Je donne · ${esc(tn(me))}</div><div class="wrap tall" style="max-height:42vh">${list(mine,mg,'var(--b)')}</div><label>Crédits versés<input value="${TE[mg].cash}" onchange="trCash('${mg}',this.value)"></label></div>
- <div><div style="font-family:var(--dp);letter-spacing:.1em;font-size:.75rem;color:var(--m);text-transform:uppercase;margin-bottom:.3rem">Je reçois · ${TE.id?esc(tn(oth)):`<select style="width:auto" onchange="trOther(this.value)"><option value="">Choisir une équipe…</option>${D.teams.filter(t=>t.id!==me).map(t=>`<option value="${esc(t.id)}" ${t.id===oth?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`}</div>${oth?`<div class="wrap tall" style="max-height:42vh">${list(theirs,tg,'var(--m)')}</div><label>Crédits reçus<input value="${TE[tg].cash}" onchange="trCash('${tg}',this.value)"></label>`:'<p class="hint">Choisis l’équipe avec laquelle négocier.</p>'}</div></div>
- ${R?trSummary(R,me):''}<label>Message pour l’autre GM (facultatif)<input value="${esc(TE.msg)}" onchange="TE.msg=this.value"></label>
+ const mg=trMine(),tg=trTheirs(),cm=trC(me,'#19e3ff'),co=oth?trC(oth,'#ff2bd6'):'#ff2bd6';
+ const list=(arr,side,c)=>arr.map(p=>`<label class="trr${p.nt?' dis':''}" title="${p.nt?'Clause de non-échange : ce joueur ne peut pas être échangé':''}"><input type="checkbox" ${TE[side].p.includes(p.id)?'checked':''} ${p.nt?'disabled':''} onchange="trTog('${side}','${esc(p.id)}')"><span><span class="nmx"><b>${esc(p.name)}</b></span><br><span class="sub">${esc(p.role||'')}${p.age!=null?' · '+p.age+' ans':''}${p.nt?' · <b style="color:var(--lo)">non-échange</b>':''}</span></span><span class="rt2">${p.ct?money(p.ct.sal)+' / an · '+p.ct.left+' an'+(p.ct.left>1?'s':''):''}<b style="color:${c}">${money(p.val||0)}</b></span></label>`).join('')||'<p class="hint">Aucun joueur.</p>';
+ const hd=(c,t)=>`<div style="border-bottom:2px solid ${c};padding:.3rem 0;min-height:2.6rem;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap"><span style="font-family:var(--dp);letter-spacing:.1em;font-size:.8rem;color:${c};text-transform:uppercase">${t}</span></div>`;
+ const R=oth?trEval({a:TE.a,b:TE.b,ga:TE.ga,gb:TE.gb},trX()):null,H='max-height:44vh;height:100%';
+ return `<div class="card" style="border:1px solid ${cm};box-shadow:0 0 18px ${cm}33"><h3 style="margin-top:0">${TE.id?'Contre-proposition':'Nouveau trade'}</h3>
+ <div class="trg">
+  <div class="tl">${hd(cm,'Je donne · '+esc(tn(me)))}</div>
+  <div class="tr">${TE.id?hd(co,'Je reçois · '+esc(tn(oth))):`<div style="border-bottom:2px solid ${co};padding:.3rem 0;min-height:2.6rem;display:flex;align-items:center;gap:.6rem"><span style="font-family:var(--dp);letter-spacing:.1em;font-size:.8rem;color:${co};text-transform:uppercase">Je reçois ·</span><select style="width:auto;margin:0" onchange="trOther(this.value)"><option value="">Choisir une équipe…</option>${D.teams.filter(t=>t.id!==me).map(t=>`<option value="${esc(t.id)}" ${t.id===oth?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`}</div>
+  <div class="tl"><div class="wrap tall" style="${H};border-left:3px solid ${cm}">${list(mine,mg,cm)}</div></div>
+  <div class="tr"><div class="wrap tall" style="${H};border-left:3px solid ${co}">${oth?list(theirs,tg,co):'<p class="hint" style="padding:.6rem">Choisis l’équipe avec laquelle négocier.</p>'}</div></div>
+  <div class="tl"><label>Crédits versés (¢)<input value="${TE[mg].cash}" onchange="trCash('${mg}',this.value)"></label></div>
+  <div class="tr">${oth?`<label>Crédits reçus (¢)<input value="${TE[tg].cash}" onchange="trCash('${tg}',this.value)"></label>`:''}</div>
+ </div>
+ ${R?trSummary(R,me,cm,co):''}<label>Message pour l’autre GM (facultatif)<input value="${esc(TE.msg)}" onchange="TE.msg=this.value"></label>
  <div style="margin-top:.6rem"><button class="pri" ${R&&R.ok?'':'disabled'} onclick="trSend()">${TE.id?'Envoyer la contre-proposition':'Envoyer la proposition'}</button> <button onclick="TE=null;draw()">Annuler</button></div></div>`}
 function vTrade(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.length)return '';const me=mt[0],X=trX();
  const mine=TR.filter(t=>t.a===me||t.b===me),todo=mine.filter(t=>t.status==='open'&&t.turn===me),rest=mine.filter(t=>!todo.includes(t));
  const card=t=>{const R=trEval(trOf(t),X),st=TRST[t.status]||[t.status,'#7d9db3'],h=(t.data.hist||[]),last=h.filter(z=>z.msg).slice(-1)[0],my=t.status==='open'&&t.turn===me,wait=t.status==='open'&&t.turn!==me,other=t.a===me?t.b:t.a;
   const mnt=t.a===me?R.A:R.B,oth=t.a===me?R.B:R.A;
-  return `<div class="card" style="border:1px solid ${st[1]}"><div class="row" style="justify-content:space-between"><b>${esc(tn(me))} ⇄ ${esc(tn(other))}</b><span style="color:${st[1]};font-family:var(--dp);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${esc(st[0])}${my?' · à toi de répondre':wait?' · en attente de '+esc(tn(t.turn)):''}</span></div>
+  return `<div class="card" style="border:1px solid ${st[1]}"><div class="row" style="justify-content:space-between"><b><span style="color:${trC(me,'#19e3ff')}">${esc(tn(me))}</span> ⇄ <span style="color:${trC(other,'#ff2bd6')}">${esc(tn(other))}</span></b><span style="color:${st[1]};font-family:var(--dp);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">${esc(st[0])}${my?' · à toi de répondre':wait?' · en attente de '+esc(tn(t.turn)):''}</span></div>
   <p style="margin:.4rem 0">Tu donnes : ${trLst(mnt)}<br>Tu reçois : ${trLst(oth)}</p><small class="hint">Valeurs ${money(mnt.giveVal)} ⇄ ${money(oth.giveVal)} · écart ${Math.round(R.gap*100)} %</small>
   ${last?`<p class="hint">Dernier message (${esc(tn(last.by))}) : « ${esc(last.msg)} »</p>`:''}${t.status==='vetoed'&&h.slice(-1)[0]&&h.slice(-1)[0].msg?`<p class="err">Veto du MJ : ${esc(h.slice(-1)[0].msg)}</p>`:''}
   ${my&&R.errs.length?`<p class="err">${R.errs.map(esc).join('<br>')}</p>`:''}
@@ -956,6 +965,12 @@ function vTrade(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.length)r
  return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Trade · ${esc(tn(me))}</h2><button class="pri" onclick="trOpen('${esc(me)}')">Nouveau trade</button></div>
  <p class="hint">Négocie directement avec un autre GM. Quand vous êtes d’accord, le MJ valide ou oppose son veto. Les valeurs sont les valeurs théoriques totales (valeur annuelle × années restantes) ; les crédits comptent pour leur montant.</p>${trMsg?`<p class="hint" style="color:var(--a)">${esc(trMsg)}</p>`:''}</section>
  ${TE?trEditor():''}${todo.length?`<h3 style="margin:.8rem 0 .3rem">À traiter</h3>${todo.map(card).join('')}`:''}<h3 style="margin:.8rem 0 .3rem">Historique et négociations</h3>${rest.map(card).join('')||'<p class="hint">Aucun trade pour l’instant.</p>'}`}
+
+/* ===== JOURNAL (GM) : fil d'actualité de la ligue ===== */
+let NEWS=[];
+async function loadNews(){try{NEWS=await all('league_news','*','created_at.desc')}catch(e){NEWS=[]}}
+function vJournal(){const ic={trade:'⇄',info:'•'};return `<section class="card"><h2 style="margin-top:0">Journal de la ligue</h2><p class="hint">Les informations qui concernent toute la ligue : trades validés par le MJ, etc.</p>
+ ${NEWS.map(n=>`<div style="display:grid;grid-template-columns:auto 1fr auto;gap:.7rem;padding:.55rem .2rem;border-bottom:1px solid rgba(25,227,255,.15);align-items:baseline"><span style="color:var(--b);font-family:var(--dp)">${ic[n.kind]||'•'}</span><span style="font-size:1.02rem">${esc(n.text)}</span><small class="hint">${fmt(String(n.created_at).slice(0,10))}</small></div>`).join('')||'<p class="hint">Rien à signaler pour l’instant.</p>'}</section>`}
 let LSK='name',LSD=1;
 const lgMine=p=>p.team&&myTeams().some(t=>isRole('gm',t)&&t===p.team);
 const lgRev=p=>{if(lgMine(p)){const q=U.players.find(z=>z.id===p.id);if(q&&q.s){const c=mk(q,refDate);return {s:{...q.s,_T:Math.round(c.iT),_P:Math.round(c.iP),_D:Math.round(c.iD),_G:Math.round(c.iG),_M:Math.round(mntOf(q))},temp:q.temp}}}return (U.rev||{})[p.id]||null}; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
