@@ -823,10 +823,10 @@ function negForm(){const p=U.players.find(z=>z.id===NEG.pid),c=NEG.c,err=ctValid
 let NEG=null;
 
 /* ===== Base de joueurs de la ligue (GM) : infos publiques uniquement ===== */
-let LQ='',LT='',LF='';
+let LQ='',LT='',LF='',LMY=false;
 const lgLvl=id=>0; /* niveau de repérage (0 = aucun) : sera alimenté par le module de recrutement */
 const lgCt=p=>p.ct?`${money(p.ct.sal)} / an · ${p.ct.left} an${p.ct.left>1?'s':''}`:'';
-function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';
+function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';if(lgMine(p)&&U.players.some(z=>z.id===id))return fichePlayer(id);
  const t=p.team?D.teams.find(z=>z.id===p.team):null,rv=lgRev(p)||{s:{}},V=k=>rv.s&&rv.s[k]!=null?rv.s[k]:null,Q='<b style="opacity:.5" title="Non repéré">???</b>';
  const chips=[p.role,p.team?p.statut:'',p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
  const mine=myTeams().filter(x=>isRole('gm',x)),fa=!p.team;
@@ -848,15 +848,16 @@ function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p clas
 function faOpen(tid,pid){const p=(U.lg||[]).find(z=>z.id===pid);if(!p||p.team)return;if(negLock(pid)){cmsg='Négociations rompues avec ce joueur : réessaie dans quelques jours.';fiHide();draw();return}if(CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&r.team_id===tid&&['faoffer'].includes((r.payload||{}).act))){cmsg='Une offre est déjà en attente pour ce joueur.';fiHide();draw();return}
  NEG={tid,pid,fa:true,name:p.name,c:{st:'',yrs:Math.min(ECO.durMax,Math.max(ECO.durMin,2)),base:ECO.min,evo:0,opt:'',bonus:[]}};fiHide();draw()}
 function vLeague(){const L=U.lg||[],mt=myTeams().filter(id=>isRole('gm',id)),q=LQ.toLowerCase();
- const rows=L.filter(p=>(!q||(p.name+' '+(p.nick||'')).toLowerCase().includes(q))&&(!LT||(LT==='_fa'?!p.team:p.team===LT))&&(!LF||p.role===LF)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ const rows=L.filter(p=>(!q||(p.name+' '+(p.nick||'')).toLowerCase().includes(q))&&(!LT||(LT==='_fa'?!p.team:p.team===LT))&&(!LF||p.role===LF)&&(LMY||!lgMine(p))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const tms=[...new Set(L.map(p=>p.team).filter(Boolean))],roles=[...new Set(L.map(p=>p.role).filter(Boolean))].sort();
  const pend=CORD.filter(r=>r.status==='pending'&&(r.payload||{}).act==='faoffer').map(r=>r.payload.pid);
  const form=NEG&&NEG.fa&&mt.includes(NEG.tid)?negForm():'';
- return `<section class="card"><h2 style="margin-top:0">Joueurs de la ligue</h2><p class="hint">Informations publiques seulement. L’évaluation et les statistiques d’un joueur se révèlent au fil du repérage.</p>${cmsg?`<p class="hint" style="color:var(--a)">${esc(cmsg)}</p>`:''}${mt.map(cntBox).join('')}${form}
- <div class="row" style="margin-bottom:.5rem"><input placeholder="Recherche…" value="${esc(LQ)}" onchange="LQ=this.value;draw()"><label>Équipe<select onchange="LT=this.value;draw()"><option value="">Toutes</option><option value="_fa" ${LT==='_fa'?'selected':''}>Agents libres</option>${tms.map(id=>`<option value="${esc(id)}" ${LT===id?'selected':''}>${esc((D.teams.find(z=>z.id===id)||{}).name||id)}</option>`).join('')}</select></label><label>Poste<select onchange="LF=this.value;draw()"><option value="">Tous</option>${roles.map(r=>`<option ${LF===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label></div>
+ return `<section class="card"><h2 style="margin-top:0">Joueurs de la ligue</h2><p class="hint">Les joueurs de ton équipe sont masqués (coche la case pour les afficher, avec leurs vraies stats). Pour les autres : informations publiques seulement. L’évaluation et les statistiques d’un joueur se révèlent au fil du repérage.</p>${cmsg?`<p class="hint" style="color:var(--a)">${esc(cmsg)}</p>`:''}${mt.map(cntBox).join('')}${form}
+ <div class="row" style="margin-bottom:.5rem"><input placeholder="Recherche…" value="${esc(LQ)}" onchange="LQ=this.value;draw()"><label>Équipe<select onchange="LT=this.value;draw()"><option value="">Toutes</option><option value="_fa" ${LT==='_fa'?'selected':''}>Agents libres</option>${tms.map(id=>`<option value="${esc(id)}" ${LT===id?'selected':''}>${esc((D.teams.find(z=>z.id===id)||{}).name||id)}</option>`).join('')}</select></label><label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" ${LMY?'checked':''} onchange="LMY=this.checked;draw()"> Afficher les joueurs de mon équipe</label><label>Poste<select onchange="LF=this.value;draw()"><option value="">Tous</option>${roles.map(r=>`<option ${LF===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label></div>
  ${lgTable(rows,mt,pend)}</section>`}
 let LSK='name',LSD=1;
-const lgRev=p=>(U.rev||{})[p.id]||null; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
+const lgMine=p=>p.team&&myTeams().some(t=>isRole('gm',t)&&t===p.team);
+const lgRev=p=>{if(lgMine(p)){const q=U.players.find(z=>z.id===p.id);if(q&&q.s){const c=mk(q,refDate);return {s:{...q.s,_T:Math.round(c.iT),_P:Math.round(c.iP),_D:Math.round(c.iD),_G:Math.round(c.iG),_M:Math.round(mntOf(q))},temp:q.temp}}}return (U.rev||{})[p.id]||null}; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
 function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?r.s[k]:''};
  const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'statut',l:'Statut',t:1,g:p=>p.team?p.statut||'':''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
   {k:'tai',l:'Taille (cm)',t:0,g:p=>{const n=parseFloat(String(p.h||'').replace(',','.'));return isNaN(n)?'':n<3?Math.round(n*100):n}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const n=parseFloat(String(p.w||'').replace(',','.'));return isNaN(n)?'':n}},
@@ -866,7 +867,7 @@ function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?
 function lgSort(k){if(LSK===k)LSD=-LSD;else{LSK=k;LSD=(lgCols().find(c=>c.k===k)||{}).t?1:-1}draw()}
 function lgTable(rows,mt,pend){const all=lgCols(),cols=all.filter(c=>!c.hid||colOn(c)),sc=all.find(c=>c.k===LSK)||all[0];
  rows=[...rows].sort((x,y)=>{const a=sc.g(x),b=sc.g(y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return (x.name||'').localeCompare(y.name||'');if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||(x.name||'').localeCompare(y.name||''))*LSD});
- const cell=(c,p)=>{const v=c.g(p);if(c.hid)return v===''?`<td class="c" title="Non repéré" style="opacity:.45">???</td>`:`<td class="c"${heatStyle(v,c.k==='s_FRAGILITE')}>${esc(v)}</td>`;
+ const cell=(c,p)=>{const v=c.g(p);if(c.hid)return v===''&&lgMine(p)?'<td class="c">–</td>':v===''?`<td class="c" title="Non repéré" style="opacity:.45">???</td>`:`<td class="c"${heatStyle(v,c.k==='s_FRAGILITE')}>${esc(v)}</td>`;
   let h=v===''?'–':c.k==='csal'?esc(money(v)):esc(v);if(c.k==='name')h=ibtn('l',p.id,p.name)+h+(!p.team&&mt.length?(pend.includes(p.id)?' <small>(offre en attente)</small>':` <button class="pri" style="margin-left:.4rem;padding:.1rem .45rem;font-size:.78em" onclick="faOpen('${esc(mt[0])}','${esc(p.id)}')">Proposer un contrat</button>`):'');if(c.k==='team'&&p.team)h=dot(p.team)+h;if(c.k==='team'&&!p.team)h='<i>Agent libre</i>';return `<td class="${c.cls||''}">${h}</td>`};
  return `<div class="row cgs"><span class="hint" style="margin:0">Colonnes :</span>${CGL.filter(([g])=>!['etat','txt'].includes(g)).map(([g,l])=>`<button class="${CG[g]===0?'':'on'}" onclick="togCG('${g}')">${l}</button>`).join('')}</div>
  <p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. Les colonnes d’évaluation sont <b>???</b> tant que le joueur n’est pas repéré ; elles se débloquent au fil des rapports du recruteur, et ne sont alors triables que pour les joueurs déjà repérés.</p>
