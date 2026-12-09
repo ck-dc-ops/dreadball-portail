@@ -825,13 +825,25 @@ let LQ='',LT='',LF='';
 const lgLvl=id=>0; /* niveau de repérage (0 = aucun) : sera alimenté par le module de recrutement */
 const lgCt=p=>p.ct?`${money(p.ct.sal)} / an · ${p.ct.left} an${p.ct.left>1?'s':''}`:'';
 function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';
- const t=p.team?D.teams.find(z=>z.id===p.team):null,chips=[p.role,p.statut,p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
- const mk=l=>`<div class="fr2"><span>${l}</span><b title="Non repéré">???</b></div>`;
+ const t=p.team?D.teams.find(z=>z.id===p.team):null,rv=lgRev(p)||{s:{}},V=k=>rv.s&&rv.s[k]!=null?rv.s[k]:null,Q='<b style="opacity:.5" title="Non repéré">???</b>';
+ const chips=[p.role,p.statut,p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
  const mine=myTeams().filter(x=>isRole('gm',x)),fa=!p.team;
- return `<button class="fx" onclick="fiHide()" aria-label="Fermer">×</button><h3 style="margin:0">${esc(p.name)}${p.nick?` <small>« ${esc(p.nick)} »</small>`:''}</h3><p class="hint">${t?esc(t.name):'Agent libre'}${p.num!=null?' · n°'+esc(p.num):''}</p><div>${chips}</div>
- ${p.ct?`<div class="fg"><h4>Contrat</h4><div class="fr2"><span>Salaire</span><b>${money(p.ct.sal)} / an</b></div><div class="fr2"><span>Années restantes</span><b>${p.ct.left}</b></div>${p.ct.st&&ST_K[p.ct.st]?`<div class="fr2"><span>Statut</span><b>${esc(ST_K[p.ct.st])}</b></div>`:''}</div>`:''}
- <div class="fg"><h4>Évaluation</h4>${['Attaque','Passe','Défense','Gardien','Tempérament','Fragilité'].map(mk).join('')}<p class="hint">Informations réservées : elles se révèlent au fil du repérage par ton recruteur. Niveau actuel : ${lgLvl(id)}.</p></div>
- ${fa&&mine.length?`<p><button class="pri" onclick="faOpen('${esc(mine[0])}','${esc(id)}')">Proposer un contrat</button></p>`:''}`}
+ const btn=fa&&mine.length?(CORD.some(r=>r.status==='pending'&&(r.payload||{}).act==='faoffer'&&r.payload.pid===id)?'<span class="hint">Offre en attente du MJ</span>':`<button class="pri" onclick="faOpen('${esc(mine[0])}','${esc(id)}')">Proposer un contrat</button>`):'';
+ const row=k=>{const v=V(k);return `<div class="fr2"><span>${lbl(k)}</span>${v==null?Q:`<b${heatStyle(v,k==='FRAGILITE')}>${esc(v)}</b>`}</div>`};
+ const grp=(ti,ks,ex='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${ex}</div>`;
+ const tile=(l,tt)=>`<div class="ft" title="${esc(tt)}"><span>${l}</span>${Q}</div>`;
+ const ctT=p.ct?`<div class="ft"><span>Salaire / an</span><b>${money(p.ct.sal)}</b></div><div class="ft"><span>Années restantes</span><b>${p.ct.left}</b></div>${p.ct.st&&ST_K[p.ct.st]?`<div class="ft"><span>Statut</span><b>${esc(ST_K[p.ct.st])}</b></div>`:''}`:'';
+ return `<div class="fh"><div class="fhl">${p.team?logo(p.team,'big'):''}<div><div class="fn">${esc(p.name)}${p.num!=null&&p.num!==''?` <small>#${esc(p.num)}</small>`:''}</div>
+  <div class="fm">${t?esc(t.name):'Agent libre'}${p.nick?` · « ${esc(p.nick)} »`:''}</div><div class="chips">${chips}</div></div></div>
+  <div class="fst"><div class="ft"><span>Moral</span>${Q}</div><div class="ft"><span>Énergie</span>${Q}</div><div class="ft"><span>État</span>${Q}</div></div>
+  <button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>
+  ${btn?`<p style="margin:.4rem 0">${btn}</p>`:''}
+  <div class="fk">${tile('Attaque','Finition, Sang-froid, Décision, Agilité…')}${tile('Passe','Passe, Décision, Contrôle, Dextérité…')}${tile('Défense','Plaquage, Force, Interception, Défense…')}${tile('Gardien','Réflexes, Arrêt, Anticipation')}</div>
+  <div class="fa">${grp('Physique',['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FRAGILITE'])}${grp('Technique',['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'])}${grp('Mental',['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','LOYAUTE','GESTION_MEDIAS','GESTION_FANS'],`<div class="fr2"><span>Mental (calculé)</span>${Q}</div>`)}${grp('Gardien',['ARRET','REFLEXES','ANTICIPATION'])}</div>
+  <div class="fb"><div><h4>Profil</h4><p class="hint">Tempérament : ${rv.temp?esc(rv.temp):'???'}<br>Spécialités : ???</p>${ctT?`<h4>Contrat</h4><div class="fss">${ctT}</div>`:''}</div>
+  <div><h4>Statistiques · saison en cours</h4><p class="hint">???</p></div><div><h4>Statistiques · toutes saisons</h4><p class="hint">???</p></div></div>
+  <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur.</p>
+  <div class="fz">${btn}<button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
 function faOpen(tid,pid){const p=(U.lg||[]).find(z=>z.id===pid);if(!p||p.team)return;if(CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&r.team_id===tid&&['faoffer'].includes((r.payload||{}).act))){cmsg='Une offre est déjà en attente pour ce joueur.';fiHide();draw();return}
  NEG={tid,pid,fa:true,name:p.name,c:{st:'',yrs:Math.min(ECO.durMax,Math.max(ECO.durMin,2)),base:ECO.min,evo:0,opt:'',bonus:[]}};fiHide();draw()}
 function vLeague(){const L=U.lg||[],mt=myTeams().filter(id=>isRole('gm',id)),q=LQ.toLowerCase();
@@ -854,11 +866,11 @@ function lgSort(k){if(LSK===k)LSD=-LSD;else{LSK=k;LSD=(lgCols().find(c=>c.k===k)
 function lgTable(rows,mt,pend){const all=lgCols(),cols=all.filter(c=>!c.hid||colOn(c)),sc=all.find(c=>c.k===LSK)||all[0];
  rows=[...rows].sort((x,y)=>{const a=sc.g(x),b=sc.g(y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return (x.name||'').localeCompare(y.name||'');if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||(x.name||'').localeCompare(y.name||''))*LSD});
  const cell=(c,p)=>{const v=c.g(p);if(c.hid)return v===''?`<td class="c" title="Non repéré" style="opacity:.45">???</td>`:`<td class="c"${heatStyle(v,c.k==='s_FRAGILITE')}>${esc(v)}</td>`;
-  let h=v===''?'–':c.k==='csal'?esc(money(v)):esc(v);if(c.k==='name')h=ibtn('l',p.id,p.name)+h;if(c.k==='team'&&p.team)h=dot(p.team)+h;if(c.k==='team'&&!p.team)h='<i>Agent libre</i>';return `<td class="${c.cls||''}">${h}</td>`};
+  let h=v===''?'–':c.k==='csal'?esc(money(v)):esc(v);if(c.k==='name')h=ibtn('l',p.id,p.name)+h+(!p.team&&mt.length?(pend.includes(p.id)?' <small>(offre en attente)</small>':` <button class="pri" style="margin-left:.4rem;padding:.1rem .45rem;font-size:.78em" onclick="faOpen('${esc(mt[0])}','${esc(p.id)}')">Proposer un contrat</button>`):'');if(c.k==='team'&&p.team)h=dot(p.team)+h;if(c.k==='team'&&!p.team)h='<i>Agent libre</i>';return `<td class="${c.cls||''}">${h}</td>`};
  return `<div class="row cgs"><span class="hint" style="margin:0">Colonnes :</span>${CGL.filter(([g])=>!['etat','txt'].includes(g)).map(([g,l])=>`<button class="${CG[g]===0?'':'on'}" onclick="togCG('${g}')">${l}</button>`).join('')}</div>
  <p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. Les colonnes d’évaluation sont <b>???</b> tant que le joueur n’est pas repéré ; elles se débloquent au fil des rapports du recruteur, et ne sont alors triables que pour les joueurs déjà repérés.</p>
- <div class="wrap"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="lgSort('${c.k}')">${thL(c)}${LSK===c.k?(LSD>0?' ▲':' ▼'):''}</th>`).join('')}<th></th></tr>
- ${rows.map(p=>`<tr>${cols.map(c=>cell(c,p)).join('')}<td>${!p.team&&mt.length?(pend.includes(p.id)?'<small>offre en attente</small>':`<button onclick="faOpen('${esc(mt[0])}','${esc(p.id)}')">Proposer un contrat</button>`):''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="hint">Aucun joueur.</td></tr>`}</table></div>`}
+ <div class="wrap"><table class="pt"><tr>${cols.map(c=>`<th class="${c.cls||''}" onclick="lgSort('${c.k}')">${thL(c)}${LSK===c.k?(LSD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ ${rows.map(p=>`<tr>${cols.map(c=>cell(c,p)).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="hint">Aucun joueur.</td></tr>`}</table></div>`}
 const cLast=(pid,act)=>CORD.find(r=>(r.payload||{}).pid===pid&&(r.payload||{}).act===act);
 const cPend=(pid,act)=>CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&(r.payload||{}).act===act);
 const negLock=pid=>{const r=CORD.filter(z=>(z.payload||{}).pid===pid&&(z.payload||{}).act==='endneg'&&z.status!=='rejected').map(z=>new Date(z.created_at).getTime()+ECO.negCool*864e5).sort((a,b)=>b-a)[0]||0;return r>Date.now()?r:0};
