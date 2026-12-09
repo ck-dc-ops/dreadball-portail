@@ -832,7 +832,7 @@ function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p clas
  const row=k=>{const v=V(k);return `<div class="fr2"><span>${lbl(k)}</span>${v==null?Q:`<b${heatStyle(v,k==='FRAGILITE')}>${esc(v)}</b>`}</div>`};
  const grp=(ti,ks,ex='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${ex}</div>`;
  const tile=(l,tt)=>`<div class="ft" title="${esc(tt)}"><span>${l}</span>${Q}</div>`;
- const ctT=p.ct?`<div class="ft"><span>Salaire / an</span><b>${money(p.ct.sal)}</b></div><div class="ft"><span>Années restantes</span><b>${p.ct.left}</b></div>${p.ct.st&&ST_K[p.ct.st]?`<div class="ft"><span>Statut</span><b>${esc(ST_K[p.ct.st])}</b></div>`:''}`:'';
+ const fs2=(l,v)=>`<div class="fs"><span>${l}</span><b>${v}</b></div>`,ctT=p.ct?fs2('Salaire / an',money(p.ct.sal))+fs2('Années restantes',p.ct.left)+(p.ct.st&&ST_K[p.ct.st]?fs2('Statut',esc(ST_K[p.ct.st])):''):'';
  return `<div class="fh"><div class="fhl">${p.team?logo(p.team,'big'):''}<div><div class="fn">${esc(p.name)}${p.num!=null&&p.num!==''?` <small>#${esc(p.num)}</small>`:''}</div>
   <div class="fm">${t?esc(t.name):'Agent libre'}${p.nick?` · « ${esc(p.nick)} »`:''}</div><div class="chips">${chips}</div></div></div>
   <div class="fst"><div class="ft"><span>Moral</span>${Q}</div><div class="ft"><span>Énergie</span>${Q}</div><div class="ft"><span>État</span>${Q}</div></div>
