@@ -108,6 +108,11 @@ header{padding-left:clamp(.6rem,1.2vw,1.4rem);padding-right:clamp(.6rem,1.2vw,1.
 .login{max-width:420px}
 ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log li{padding:.25rem 0;border-bottom:1px solid rgba(27,52,70,.8);font-weight:500}ul.log li.g{font-weight:700;color:var(--a)}
 .wrap.tall{max-height:72vh;overflow:auto}
+.hm{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:.8rem;margin-top:.8rem}.hm>.card{margin:0;display:flex;flex-direction:column}.hm h3{margin:.1rem 0 .5rem;font-family:var(--dp);letter-spacing:.12em;font-size:.82rem;text-transform:uppercase;color:var(--b)}.hm .go{margin-top:auto;align-self:flex-start;padding-top:.5rem}.hm .go button{font-size:.8rem}
+.hero{border:1px solid var(--b);background:linear-gradient(120deg,rgba(25,227,255,.09),rgba(255,43,214,.07));padding:1.1rem 1.3rem;position:relative}.hero h1{margin:0;font-family:var(--dp);letter-spacing:.14em;font-size:1.7rem}.hero .hb{height:.4rem;background:rgba(25,227,255,.12);margin:.6rem 0 .2rem}.hero .hb i{display:block;font-style:normal;height:100%;background:var(--b)}
+.mr{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px solid rgba(25,227,255,.12)}.mr .sc{font-family:var(--mo);font-size:1.05rem;text-align:center}.mr .r{text-align:right}
+.lg4{display:grid;grid-template-columns:auto 1fr auto auto;gap:.2rem .7rem;align-items:center}.lg4 b.n{font-family:var(--dp);color:var(--b)}
+
 .trg{display:grid;grid-template-columns:1fr 1fr;column-gap:1.1rem;row-gap:.35rem}.trg>div{min-width:0}.trg .tl{order:0}.trg .tr{order:0}@media(max-width:760px){.trg{grid-template-columns:1fr}.trg .tl{order:1}.trg .tr{order:2}}
 .trr{text-transform:none;font-family:var(--bd);letter-spacing:.015em;color:var(--tx);display:grid;grid-template-columns:auto 1fr auto;gap:.6rem;align-items:center;padding:.4rem .5rem;border-bottom:1px solid rgba(25,227,255,.12);cursor:pointer}.trr.dis{opacity:.45;cursor:not-allowed}.trr input{width:1.1rem;height:1.1rem}.trr .nmx{font-size:1.05rem}.trr .sub{font-size:.9rem;color:var(--mu);text-transform:none;font-family:var(--bd)}.trr .rt2{text-align:right;font-size:.95rem}.trr .rt2 b{font-size:1.05rem;display:block}
 .sy th:nth-child(n+2),.sy td:nth-child(n+2){text-align:center;width:28%}.tA{color:var(--a)}.tB{color:var(--b)}
@@ -122,7 +127,7 @@ const CLOUD={url:'https://nyxvldxktusbvjtitdjh.supabase.co',key:'sb_publishable_
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const D={teams:[],cal:{},matches:[],loaded:false,err:''},U={fin:{},tok:null,ref:null,exp:0,name:null,roles:[],players:[],med:[],state:{},contract:{},notes:{}};
 const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-let ORD={},LU={},selM={},lmsg='',lerr='',lbusy=false,lastU='',tab='classement',season=null,openTeam=null,err='',busy=false;
+let ORD={},LU={},selM={},lmsg='',lerr='',lbusy=false,lastU='',tab='accueil',season=null,openTeam=null,err='',busy=false;
 /* ---------- accès réseau ---------- */
 const keep=()=>{try{U.tok?localStorage.setItem('dreadball_portal',JSON.stringify({tok:U.tok,ref:U.ref,exp:U.exp,name:U.name})):localStorage.removeItem('dreadball_portal')}catch(e){}};
 async function raw(path){const h={apikey:CLOUD.key};if(U.tok)h.Authorization='Bearer '+U.tok;return fetch(CLOUD.url+path,{headers:h})}
@@ -172,7 +177,7 @@ async function login(){const u=(document.getElementById('lu').value||'').trim().
   setTok(j);U.name=u;await loadPrivate();tab=myTeams().length?'equipe':'classement'}catch(e){err=String(e.message);U.tok=null;keep()}busy=false;draw()}
 async function reloadData(){D.err='';await loadPublic();if(U.tok)await loadPrivate();draw()}
 function resetSession(){try{localStorage.removeItem('dreadball_portal');localStorage.removeItem('dreadball_cols')}catch(e){}location.reload()}
-function logout(){U.tok=U.ref=null;U.name=null;U.roles=[];U.players=[];U.lg=[];U.state={};U.contract={};U.notes={};U.fin={};CORD=[];keep();tab='classement';err='';draw()}
+function logout(){U.tok=U.ref=null;U.name=null;U.roles=[];U.players=[];U.lg=[];U.state={};U.contract={};U.notes={};U.fin={};CORD=[];keep();tab='accueil';err='';draw()}
 /* ---------- calculs ---------- */
 const seasons=()=>[...new Set([...Object.keys(D.cal).map(Number),...D.matches.map(m=>m.season)])].sort((a,b)=>a-b);
 const T=id=>D.teams.find(t=>t.id===id)||{id,name:id};const tn=id=>T(id).name||id;
@@ -198,6 +203,30 @@ function playoffs(s){const c=D.cal[s];if(!c)return null;const total=c.rounds.red
  return {complete,played,total,rk,sf1,sf2,fin,champ:fin&&fin.done}}
 /* ---------- vues ---------- */
 const seasonSel=()=>{const ss=seasons();return ss.length?`<label>Saison<select onchange="season=+this.value;draw()">${ss.map(x=>`<option ${x===season?'selected':''}>${x}</option>`).join('')}</select></label>`:''};
+
+/* ===== PAGE D'ACCUEIL ===== */
+const goTab=(t)=>`tab='${t}';openTeam=null;draw();scrollTo(0,0)`;
+const lnk=(t,l)=>`<div class="go"><button onclick="${goTab(t)}">${l} →</button></div>`;
+function vHome(){const s=season,c=D.cal[s],P=s!=null?playoffs(s):null,rk=P?P.rk:(s!=null?standings(s):[]);
+ const done=D.matches.filter(m=>m.season===s).sort((a,b)=>b.num-a.num),last=done.slice(0,5);
+ const next=c?c.rounds.findIndex(r=>r.some(m=>!gameOf(s,m.n,m.h,m.a))):-1,nxt=next>=0?c.rounds[next].filter(m=>!gameOf(s,m.n,m.h,m.a)):[];
+ const pct=P&&P.total?Math.round(P.played/P.total*100):0;
+ const sc=m=>`<div class="mr"><span>${tmh(m.team_a,winner(m)===m.team_a?'w':'')}</span><b class="sc">${m.score_a} – ${m.score_b}${m.pen_a!=null?` <small>(TAB ${m.pen_a}-${m.pen_b})</small>`:''}</b><span class="r">${tmh(m.team_b,'r '+(winner(m)===m.team_b?'w':''))}</span></div>`;
+ const mine=U.tok&&myTeams().length?hubTeam():null,mi=mine?rk.findIndex(z=>z.id===mine):-1,mr=mi>=0?rk[mi]:null;
+ const todo=(typeof TR!=='undefined'&&mine)?TR.filter(t=>t.status==='open'&&t.turn===mine).length:0;
+ const news=(typeof NEWS!=='undefined'?NEWS:[]).slice(0,3);
+ const po=P&&P.complete?`${P.champ?`<p style="font-size:1.05rem">Champion de la saison ${s} : <b>${tmh(P.champ)}</b></p>`:'<p class="hint">Les PlayOffs sont en cours.</p>'}${[['Demi-finale 1',P.sf1],['Demi-finale 2',P.sf2],['Finale',P.fin]].filter(x=>x[1]).map(([l,x])=>`<div class="mr"><span>${tmh(x.hi)}</span><b class="sc">${x.w[x.hi]||0} – ${x.w[x.lo]||0}</b><span class="r">${tmh(x.lo,'r')}</span></div><div class="hint" style="margin:0 0 .3rem;text-align:center">${l}${x.done?' · terminée':''}</div>`).join('')}`:`<p class="hint">Les 4 premiers de la saison régulière se qualifient : demi-finales (1 contre 4, 2 contre 3), puis finale, en séries au meilleur des 3 matchs.</p>`;
+ return `<section class="hero"><h1>DreadBall</h1><p style="margin:.3rem 0 0">La ligue de DreadBall de Dreadcast · portail officiel</p>${s!=null?`<div class="hb"><i style="width:${pct}%"></i></div><div class="hint" style="margin:0">Saison ${s}${P?` · ${P.played}/${P.total} matchs de saison régulière joués`:''}${P&&P.complete?(P.champ?' · saison terminée':' · PlayOffs en cours'):''}</div>`:'<p class="hint">Aucune saison pour l’instant.</p>'}</section>
+ <div class="hm">
+ ${mine?`<section class="card" style="border-color:${col(T(mine))||'var(--b)'}"><h3>Mon équipe</h3><div class="row" style="align-items:center">${logo(mine,'big')}<div><b style="font-size:1.1rem">${esc(tn(mine))}</b><div class="hint" style="margin:0">${mr?`${mi+1}${mi?'e':'er'} · ${mr.v}V – ${mr.d}D · ${mr.bp-mr.bc>0?'+':''}${mr.bp-mr.bc} de différence`:'Pas encore classée'}</div></div></div>${todo?`<p style="color:var(--a)">${todo} trade${todo>1?'s':''} à traiter</p>`:''}${lnk('equipe','Ouvrir mon équipe')}</section>`:`<section class="card"><h3>Membres des équipes</h3><p class="hint">Coachs, GM, médecins et logisticiens se connectent ici pour gérer leur équipe : composition, entraînement, contrats, recrutement et trades.</p>${lnk('connexion','Se connecter')}</section>`}
+ <section class="card"><h3>Classement</h3>${rk.length?`<div class="lg4">${rk.slice(0,4).map((t,i)=>`<b class="n">${i+1}</b><span>${tmh(t.id)}</span><span class="hint" style="margin:0">${t.v}V ${t.d}D</span><b>${t.j?pctf(t.v,t.j)+'%':'–'}</b>`).join('')}</div>`:'<p class="hint">Pas encore de classement.</p>'}${lnk('classement','Classement complet')}</section>
+ <section class="card"><h3>Derniers résultats</h3>${last.map(sc).join('')||'<p class="hint">Aucun match joué.</p>'}${lnk('calendrier','Tout le calendrier')}</section>
+ <section class="card"><h3>Prochains matchs${next>=0?` · journée ${next+1}`:''}</h3>${nxt.map(m=>`<div class="mr"><span>${tmh(m.h)}</span><b class="sc">vs</b><span class="r">${tmh(m.a,'r')}</span></div>`).join('')||`<p class="hint">${c?'Saison régulière terminée.':'Pas de calendrier.'}</p>`}${lnk('calendrier','Calendrier')}</section>
+ <section class="card"><h3>PlayOffs</h3>${po}${lnk('playoffs','Voir les PlayOffs')}</section>
+ <section class="card"><h3>Statistiques</h3><p class="hint">Meilleurs joueurs, statistiques de chaque équipe, comparaisons par saison et cumul de carrière.</p>${lnk('stats','Voir les statistiques')}</section>
+ ${news.length?`<section class="card"><h3>Journal de la ligue</h3>${news.map(n=>`<p style="margin:.2rem 0">⇄ ${esc(n.text)}</p>`).join('')}</section>`:''}
+ <section class="card" style="grid-column:1/-1"><h3>Les équipes</h3><div class="grid">${D.teams.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(t=>`<button class="tc" style="--tc:${col(t)||'var(--a)'}" onclick="tab='equipes';openT('${esc(t.id)}');scrollTo(0,0)">${logo(t.id,'big')}<div><b>${esc(t.name)}</b></div></button>`).join('')}</div></section>
+ </div>`}
 function vClass(){const s=season,P=playoffs(s),rk=P?P.rk:standings(s);
  return `<section class="card"><div class="row"><h2 style="margin:0">Classement · saison ${s??'–'}</h2>${seasonSel()}</div>
  ${P?`<p class="hint">${P.played}/${P.total} matchs joués${P.complete?' · saison régulière terminée':''}. Départage : % de victoires, puis meilleure attaque, puis meilleure défense. Les 4 premiers disputent les PlayOffs.</p>`:''}
@@ -1065,7 +1094,7 @@ function vLogin(){return `<section class="card login"><h2>Connexion</h2><p class
  ${err?`<p class="err"><b>${esc(err)}</b></p>`:''}
  <form class="row" onsubmit="login();return false"><label>Identifiant<input id="lu" value="${esc(lastU)}" autocomplete="username" autocapitalize="none"></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password"></label><button class="pri" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}</button></form></section>`}
 /* ---------- rendu ---------- */
-function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes'],['stats','Stats']];
+function draw(){const logged=!!U.tok,tabs=[['accueil','Accueil'],['classement','Classement'],['calendrier','Calendrier'],['playoffs','PlayOffs'],['equipes','Équipes'],['stats','Stats']];
  if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe']);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
  const tc=logged&&myTeams().length?col(T(hubTeam())):'',tcs=tc?`--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}`:'';
@@ -1073,7 +1102,7 @@ function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendr
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else try{h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vHub,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)()}catch(e){console.error(e);h+=`<section class="card" style="border:1px solid var(--lo)"><h3 style="margin-top:0;color:var(--lo)">Cet onglet n’a pas pu s’afficher</h3><p class="hint">Un problème d’affichage est survenu. Tu peux recharger tes données ou réinitialiser ta session ; si ça se reproduit, envoie le message ci-dessous au MJ.</p><pre style="white-space:pre-wrap;font-size:.8rem;user-select:all">${esc((tab||'')+' · '+(e&&e.stack?String(e.stack).split('\\n').slice(0,4).join(' | '):String(e)))}</pre><button class="pri" onclick="reloadData()">Recharger mes données</button> <button onclick="resetSession()">Réinitialiser ma session</button></section>`}
+ else try{h+=({accueil:vHome,classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vHub,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vHome)()}catch(e){console.error(e);h+=`<section class="card" style="border:1px solid var(--lo)"><h3 style="margin-top:0;color:var(--lo)">Cet onglet n’a pas pu s’afficher</h3><p class="hint">Un problème d’affichage est survenu. Tu peux recharger tes données ou réinitialiser ta session ; si ça se reproduit, envoie le message ci-dessous au MJ.</p><pre style="white-space:pre-wrap;font-size:.8rem;user-select:all">${esc((tab||'')+' · '+(e&&e.stack?String(e.stack).split('\\n').slice(0,4).join(' | '):String(e)))}</pre><button class="pri" onclick="reloadData()">Recharger mes données</button> <button onclick="resetSession()">Réinitialiser ma session</button></section>`}
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
