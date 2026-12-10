@@ -126,9 +126,12 @@ let ORD={},LU={},selM={},lmsg='',lerr='',lbusy=false,lastU='',tab='classement',s
 /* ---------- accès réseau ---------- */
 const keep=()=>{try{U.tok?localStorage.setItem('dreadball_portal',JSON.stringify({tok:U.tok,ref:U.ref,exp:U.exp,name:U.name})):localStorage.removeItem('dreadball_portal')}catch(e){}};
 async function raw(path){const h={apikey:CLOUD.key};if(U.tok)h.Authorization='Bearer '+U.tok;return fetch(CLOUD.url+path,{headers:h})}
-async function refresh(){if(!U.ref)return false;try{const r=await fetch(CLOUD.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:U.ref})});if(!r.ok)return false;setTok(await r.json());return true}catch(e){return false}}
+let RF=null;
+function refresh(){if(!U.ref)return Promise.resolve(false);if(!RF)RF=refresh0().finally(()=>{RF=null});return RF}
+function dead(){U.tok=U.ref=null;U.roles=[];U.players=[];U.lg=[];keep();err='Ta session a expiré : reconnecte-toi.';tab='connexion'}
+async function refresh0(){if(!U.ref)return false;try{const r=await fetch(CLOUD.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:U.ref})});if(!r.ok)return false;setTok(await r.json());return true}catch(e){return false}}
 function setTok(j){U.tok=j.access_token;U.ref=j.refresh_token||U.ref;U.exp=Date.now()+((+j.expires_in||3600)-60)*1000;if(j.user)U.name=(j.user.email||'').split('@')[0];keep()}
-async function get(path){if(U.tok&&Date.now()>U.exp)await refresh();let r=await raw(path);if(r.status===401&&U.ref&&await refresh())r=await raw(path);
+async function get(path){if(U.tok&&Date.now()>U.exp)await refresh();let r=await raw(path);if(r.status===401&&U.tok){if(U.ref&&await refresh())r=await raw(path);if(r.status===401){dead();throw new Error('Session expirée')}}
  const t=await r.text();if(!r.ok)throw new Error(`Erreur ${r.status} : ${t.slice(0,160)}`);return t?JSON.parse(t):[]}
 async function send(method,path,body){if(U.tok&&Date.now()>U.exp)await refresh();let r=await fetch(CLOUD.url+path,{method,headers:{apikey:CLOUD.key,Authorization:'Bearer '+U.tok,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
  if(r.status===401&&U.ref&&await refresh())r=await fetch(CLOUD.url+path,{method,headers:{apikey:CLOUD.key,Authorization:'Bearer '+U.tok,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
@@ -167,6 +170,8 @@ async function login(){const u=(document.getElementById('lu').value||'').trim().
  try{const r=await fetch(CLOUD.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({email:u+'@'+CLOUD.domain,password:p})});const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(r.status===400?'Identifiant ou mot de passe incorrect.':(j.msg||j.error_description||'Connexion refusée ('+r.status+')'));
   setTok(j);U.name=u;await loadPrivate();tab=myTeams().length?'equipe':'classement'}catch(e){err=String(e.message);U.tok=null;keep()}busy=false;draw()}
+async function reloadData(){D.err='';await loadPublic();if(U.tok)await loadPrivate();draw()}
+function resetSession(){try{localStorage.removeItem('dreadball_portal');localStorage.removeItem('dreadball_cols')}catch(e){}location.reload()}
 function logout(){U.tok=U.ref=null;U.name=null;U.roles=[];U.players=[];U.lg=[];U.state={};U.contract={};U.notes={};U.fin={};CORD=[];keep();tab='classement';err='';draw()}
 /* ---------- calculs ---------- */
 const seasons=()=>[...new Set([...Object.keys(D.cal).map(Number),...D.matches.map(m=>m.season)])].sort((a,b)=>a-b);
@@ -1068,9 +1073,11 @@ function draw(){const logged=!!U.tok,tabs=[['classement','Classement'],['calendr
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
  else if(!D.loaded)h+='<section class="card"><p class="hint">Chargement…</p></section>';
- else h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vHub,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)();
+ else try{h+=({classement:vClass,calendrier:vCal,playoffs:vPO,equipes:vTeams,equipe:vHub,stats:vStats,connexion:vLogin,compte:()=>`<section class="card"><h2>Compte</h2><p>Connecté : <b>${esc(U.name)}</b></p><p class="hint">Rôles : ${U.roles.length?U.roles.map(r=>esc(r.role+(r.team_id?' · '+tn(r.team_id):''))).join(', '):'aucun'}</p>${err?`<p class="err">${esc(err)}</p>`:''}<button onclick="logout()">Se déconnecter</button></section>`}[tab]||vClass)()}catch(e){console.error(e);h+=`<section class="card" style="border:1px solid var(--lo)"><h3 style="margin-top:0;color:var(--lo)">Cet onglet n’a pas pu s’afficher</h3><p class="hint">Un problème d’affichage est survenu. Tu peux recharger tes données ou réinitialiser ta session ; si ça se reproduit, envoie le message ci-dessous au MJ.</p><pre style="white-space:pre-wrap;font-size:.8rem;user-select:all">${esc((tab||'')+' · '+(e&&e.stack?String(e.stack).split('\\n').slice(0,4).join(' | '):String(e)))}</pre><button class="pri" onclick="reloadData()">Recharger mes données</button> <button onclick="resetSession()">Réinitialiser ma session</button></section>`}
  document.getElementById('app').innerHTML=h;const lu=document.getElementById('lu');if(lu&&!busy)(lu.value?document.getElementById('lp'):lu).focus()}
 async function init(){D.err='';draw();try{const s=JSON.parse(localStorage.getItem('dreadball_portal'));if(s&&s.tok){U.tok=s.tok;U.ref=s.ref;U.exp=s.exp||0;U.name=s.name;if(Date.now()>U.exp&&!await refresh()){U.tok=null;keep()}}}catch(e){}
  await loadPublic();if(U.tok){await loadPrivate();if(!U.roles.length&&err){U.tok=null;keep()}}draw()}
 init();
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!U.tok)return;if(Date.now()>U.exp){if(!await refresh()){dead();draw();return}}});
+window.addEventListener('unhandledrejection',e=>{if(/Session expirée/.test(String(e.reason&&e.reason.message)))draw()});
 </script></body></html>
