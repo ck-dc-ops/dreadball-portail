@@ -899,7 +899,7 @@ function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p clas
   <div><h4>Statistiques · saison en cours</h4><p class="hint">???</p></div><div><h4>Statistiques · toutes saisons</h4><p class="hint">???</p></div></div>
   <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur.</p>
   <div class="fz">${btn}<button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
-function faOpen(tid,pid){const p=(U.lg||[]).find(z=>z.id===pid);if(!p||p.team)return;if(negLock(pid)){cmsg='Négociations rompues avec ce joueur : réessaie dans quelques jours.';fiHide();draw();return}if(CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&r.team_id===tid&&['faoffer'].includes((r.payload||{}).act))){cmsg='Une offre est déjà en attente pour ce joueur.';fiHide();draw();return}
+function faOpen(tid,pid){const p=(U.lg||[]).find(z=>z.id===pid);if(!p||p.team)return;if(U.players.filter(z=>z.team===tid&&!z.retired).length>=ECO.roster){cmsg='Effectif complet ('+ECO.roster+' joueurs) : libère une place (coupe un joueur ou fais un trade) avant de proposer un contrat.';fiHide();draw();return}if(negLock(pid)){cmsg='Négociations rompues avec ce joueur : réessaie dans quelques jours.';fiHide();draw();return}if(CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&r.team_id===tid&&['faoffer'].includes((r.payload||{}).act))){cmsg='Une offre est déjà en attente pour ce joueur.';fiHide();draw();return}
  NEG={tid,pid,fa:true,name:p.name,c:{st:'',yrs:Math.min(ECO.durMax,Math.max(ECO.durMin,2)),base:ECO.min,evo:0,opt:'',bonus:[]}};fiHide();draw()}
 function vLeague(){const L=U.lg||[],mt=myTeams().filter(id=>isRole('gm',id)),q=LQ.toLowerCase();
  const rows=L.filter(p=>(!q||(p.name+' '+(p.nick||'')).toLowerCase().includes(q))&&(!LT||(LT==='_fa'?!p.team:p.team===LT))&&(!LF||p.role===LF)&&(LMY||!lgMine(p))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -1006,7 +1006,6 @@ function vDash(){const mt=myTeams().filter(id=>isRole('gm',id));if(!mt.length)re
   const last=ps.filter(z=>z.ct&&ctActive(z.ct)&&ctLeft(z.ct)<=1&&!z.ct.next).sort((a,b)=>ctLeft(a.ct)-ctLeft(b.ct));
   const todo=[];
   trT.forEach(t=>todo.push(`<span style="color:var(--a)">⇄</span> Trade avec <b>${esc(tn(t.a===id?t.b:t.a))}</b> : à toi de répondre <button onclick="${goSub('trade')}">Ouvrir</button>`));
-  if(ps.length>ECO.roster)todo.push(`<span class="err">⚠</span> Effectif de ${ps.length} joueurs, au-dessus de la limite de ${ECO.roster}.`);
   if(last.length)todo.push(`<span style="color:#e0a030">⏳</span> ${last.length} contrat${last.length>1?'s':''} en dernière année : ${last.slice(0,4).map(z=>'<b>'+esc(z.name)+'</b>').join(', ')}${last.length>4?'…':''} <button onclick="${goSub('contrats')}">Contrats</button>`);
   /* fil perso */
   const A={renew:'Renouvellement',faoffer:'Offre à un agent libre',cut:'Coupe',norenew:'Non-renouvellement',ext:'Prolongation',endneg:'Négociations rompues',status:'Changement de statut'};
