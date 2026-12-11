@@ -763,7 +763,8 @@ function vTable(base){const C=new Map(U.players.map(p=>[p.id,mk(p)])),all=pcols(
 const legend=()=>`<span class="lgd" style="background:linear-gradient(90deg,${HA.map(a=>a[1]+' '+Math.round((a[0]-20)/76*100)+'%').join(',')})"></span>`;
 let sub='dash',hubSel=null;
 /* ===== DRAFT / SCOUTING ===== */
-let PROS=[],SV=[],SCO=[],SCX={},scBusy=false;
+let PROS=[],SV=[],SCO=[],SCX={},scBusy=false,SCT=0;
+function scRef(){SCT=Date.now();loadScout().then(draw)}
 const SCBN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien',pot:'Potentiel'};
 const SCACC={AGILITE:'Agilité',RECUPERATION:'Récupération',EQUILIBRE:'Équilibre',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',DECISION:'Décision',REFLEXES:'Réflexes',ARRET:'Arrêt',SANG_FROID:'Sang-froid'};
 const scNice=a=>SCACC[a]||a.charAt(0)+a.slice(1).toLowerCase().replace(/_/g,'-');
@@ -777,7 +778,7 @@ async function scSend(pid){const t=hubTeam(),pr=PROS.find(r=>r.player_id===pid);
  if(scPend(t).length>=(scMeta(t).cap||1)){cmsg='Plafond de missions atteint : attends le prochain lot de rapports.';draw();return}
  if(scPend(t).some(r=>(r.payload||{}).pid===pid&&(r.payload||{}).block===blk)){cmsg='Cette mission est déjà en cours.';draw();return}
  scBusy=true;try{await send('POST','/rest/v1/orders',{team_id:t,kind:'scout',payload:{pid,name:pr.data.name,block:blk,by:isRole('scout',t)&&!(U.roles.some(x=>x.role==='gm'&&x.team_id===t))?'scout':'gm'}});await loadScout();cmsg='Mission lancée : '+pr.data.name+' · '+SCBN[blk]+'. Le rapport arrivera avec le prochain lot.'}catch(e){cmsg=String(e.message||e)}scBusy=false;draw()}
-function vDraft(){const t=hubTeam(),m=scMeta(t),pend=scPend(t),can=scCan(t),cap=m.cap||1,sc=a=>(SCBN[a]||a);
+function vDraft(){if(Date.now()-SCT>15000){SCT=Date.now();setTimeout(scRef,0)}const t=hubTeam(),m=scMeta(t),pend=scPend(t),can=scCan(t),cap=m.cap||1,sc=a=>(SCBN[a]||a);
  const know=pid=>(SV.find(r=>r.team_id===t&&r.player_id===pid)||{}).data||{};
  const card=pr=>{const d=pr.data,k=know(pr.player_id),n=k.n||{},bl=[...(d.blocks||[]),'pot'],busy=pend.filter(r=>(r.payload||{}).pid===pr.player_id).map(r=>(r.payload||{}).block);
   const stat=(b)=>{if(!n[b])return `<div class="hint" style="margin:.15rem 0"><b>${sc(b)}</b> · inconnu${busy.includes(b)?' <span style="color:#e0a030">· mission en cours</span>':''}</div>`;
@@ -789,7 +790,7 @@ function vDraft(){const t=hubTeam(),m=scMeta(t),pend=scPend(t),can=scCan(t),cap=
    ${can?`<div class="row" style="align-items:center"><select onchange="SCX['${esc(pr.player_id)}']=this.value">${opts}</select><button class="pri" onclick="scSend('${esc(pr.player_id)}')">Envoyer en mission</button></div>`:''}</div>
    ${(d.blocks||[]).map(stat).join('')}${pot}</div>`};
  const hist=SCO.filter(r=>r.team_id===t&&r.status!=='pending').slice(0,6);
- return `<section class="card"><h2 style="margin-top:0">Draft · prospects</h2><p class="hint">Les prospects sont les jeunes inscrits à la prochaine draft. Leur nom et leur gabarit sont publics ; le reste se découvre par des missions de scouting, rapport après rapport (les fourchettes se resserrent). Les rapports sont remis par lots, une fois par semaine de jeu.</p>
+ return `<section class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Draft · prospects</h2><button onclick="scRef()">↻ Actualiser</button></div><p class="hint">Les prospects sont les jeunes inscrits à la prochaine draft. Leur nom et leur gabarit sont publics ; le reste se découvre par des missions de scouting, rapport après rapport (les fourchettes se resserrent). Les rapports sont remis par lots, une fois par semaine de jeu.</p>
   ${cmsg?`<p class="ok"><b>${esc(cmsg)}</b></p>`:''}
   <p style="margin:.4rem 0"><b>Missions en attente : ${pend.length} / ${cap}</b> ${m.scouts?`<span class="hint">· ${m.scouts} recruteur${m.scouts>1?'s':''} dans l’équipe</span>`:'<span class="hint">· pas de recruteur : le GM lance lui-même les missions</span>'}</p>
   ${can?'':'<p class="hint">Ton équipe a un recruteur désigné : c’est lui qui lance les missions. Tu consultes ici ses rapports et tu peux lui écrire par la messagerie.</p>'}
