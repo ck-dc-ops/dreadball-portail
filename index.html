@@ -606,7 +606,7 @@ const setFph=(v,kind,id)=>{fph=v;const e=document.getElementById('fiche');if(e)e
 let fph='rs';
 function pcols(C){const g=(k,f)=>p=>{const c=C.get(p.id);return c?Math.round(c[k]):''};
  const base=[{k:'num',l:'#',t:0,g:p=>p.num===''||p.num==null?'':(isNaN(+p.num)?p.num:+p.num)},{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>tn(p.team),dot:1},
-  {k:'role',l:'Rôle',t:1,g:p=>p.role},{k:'statut',l:'Statut',t:1,g:p=>p.statut},{k:'age',l:'Âge',t:0,g:p=>p.age===''||p.age==null?'':+p.age},{k:'tai',l:'Taille (cm)',t:0,g:p=>{const z=sizeOf(p);return z.h==null?'':z.h}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const z=sizeOf(p);return z.w==null?'':z.w}},
+  {k:'role',l:'Rôle',t:1,g:p=>p.role},{k:'genome',l:'Génome',t:1,g:p=>p.genome||''},{k:'statut',l:'Statut',t:1,g:p=>p.statut},{k:'age',l:'Âge',t:0,g:p=>p.age===''||p.age==null?'':+p.age},{k:'tai',l:'Taille (cm)',t:0,g:p=>{const z=sizeOf(p);return z.h==null?'':z.h}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const z=sizeOf(p);return z.w==null?'':z.w}},
   {k:'mnt',l:'Mental',t:0,g:p=>Math.round(mntOf(p)),heat:1},{k:'mor',l:'Moral',t:0,g:p=>Math.round(morAt(p,refDate)),arrow:1},{k:'en',l:'Énergie',t:0,g:p=>Math.round(enAt(p,refDate)),heat:1},
   {k:'etat',l:'État',t:1,g:p=>p.inj?`Blessé jusqu’au ${fmt(p.inj.until)}`:'Apte'},
   {k:'cT',l:'Attaque (calc.)',t:0,g:g('iT'),heat:1},{k:'cP',l:'Passe (calc.)',t:0,g:g('iP'),heat:1},{k:'cD',l:'Déf. (calc.)',t:0,g:g('iD'),heat:1},{k:'cG',l:'Gardien (calc.)',t:0,g:g('iG'),heat:1}];
@@ -1112,7 +1112,7 @@ let LSK='name',LSD=1;
 const lgMine=p=>p.team&&myTeams().some(t=>isRole('gm',t)&&t===p.team);
 const lgRev=p=>{if(lgMine(p)){const q=U.players.find(z=>z.id===p.id);if(q&&q.s){const c=mk(q,refDate);return {s:{...q.s,_T:Math.round(c.iT),_P:Math.round(c.iP),_D:Math.round(c.iD),_G:Math.round(c.iG),_M:Math.round(mntOf(q))},temp:q.temp}}}return (U.rev||{})[p.id]||null}; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
 function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?r.s[k]:''};
- const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'statut',l:'Statut',t:1,g:p=>p.team?p.statut||'':''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
+ const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'genome',l:'Génome',t:1,g:p=>p.genome||''},{k:'statut',l:'Statut',t:1,g:p=>p.team?p.statut||'':''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
   {k:'tai',l:'Taille (cm)',t:0,g:p=>{const n=parseFloat(String(p.h||'').replace(',','.'));return isNaN(n)?'':n<3?Math.round(n*100):n}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const n=parseFloat(String(p.w||'').replace(',','.'));return isNaN(n)?'':n}},
   {k:'csal',l:'Salaire / an',t:0,g:p=>p.ct?p.ct.sal:''},{k:'cleft',l:'Années restantes',t:0,g:p=>p.ct?p.ct.left:''}];
  const hid=[{k:'cT',l:'Attaque',g:R('_T')},{k:'cP',l:'Passe',g:R('_P')},{k:'cD',l:'Déf.',g:R('_D')},{k:'cG',l:'Gardien',g:R('_G')},{k:'mnt',l:'Mental',g:R('_M')},...Object.keys(AB).map(k=>({k:'s_'+k,l:lbl(k),g:R(k)}))].map(c=>({...c,t:0,hid:1,heat:1}));
