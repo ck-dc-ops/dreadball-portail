@@ -623,7 +623,7 @@ const ibtn=(k,id,n)=>`<button class="ib" type="button" title="Fiche détaillée"
 function fiEl(){let e=document.getElementById('fiche');if(!e){e=document.createElement('div');e.id='fiche';e.className='fi';e.setAttribute('role','dialog');e.onfocusin=()=>{if(e.querySelector('input,select')&&document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName)){FI.pin=true;clearTimeout(FI.t)}};e.onmouseenter=()=>clearTimeout(FI.t);e.onmouseleave=()=>{if(!FI.pin)fiLeave()};document.body.appendChild(e);const b=document.createElement('div');b.id='fibd';b.className='fibd';b.onclick=()=>fiHide();document.body.appendChild(b)}return e}
 function fiHide(){clearTimeout(FI.t);FI.pin=false;try{const e=document.getElementById('fiche'),b=document.getElementById('fibd');if(e)e.className='fi';if(b)b.className='fibd'}catch(x){}}
 function fiLeave(){clearTimeout(FI.t);FI.t=setTimeout(()=>{if(!FI.pin)fiHide()},220)}
-function fiShow(kind,id,anchor,pin){clearTimeout(FI.t);if(FI.pin&&!pin)return;const e=fiEl(),b=document.getElementById('fibd');FI.pin=!!pin;
+function fiShow(kind,id,anchor,pin){clearTimeout(FI.t);if(FI.pin&&!pin)return;const e=fiEl(),b=document.getElementById('fibd');FI.pin=!!pin;e.style.width='';
  e.innerHTML=kind==='u'?fichePub(id):kind==='l'?ficheLg(id):fichePlayer(id);e.className='fi show'+(pin?' pin':'');b.className='fibd'+(pin?' show':'');
  if(!pin&&anchor){const r=anchor.getBoundingClientRect(),w=e.offsetWidth,h=e.offsetHeight,vw=innerWidth,vh=innerHeight;let x=r.right+10;if(x+w>vw-8)x=r.left-w-10;if(x<8)x=Math.max(8,(vw-w)/2);const y=Math.min(Math.max(8,r.top-30),Math.max(8,vh-h-8));e.style.left=x+'px';e.style.top=y+'px'}
  else{e.style.left='';e.style.top=''}
@@ -768,7 +768,7 @@ function scRef(){SCT=Date.now();loadScout().then(draw)}
 const SCBN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien',pot:'Potentiel'},SCBI={phy:'P',tec:'T',men:'M',gar:'G'};
 const SCACC={AGILITE:'Agilité',RECUPERATION:'Récupération',EQUILIBRE:'Équilibre',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',DECISION:'Décision',REFLEXES:'Réflexes',ARRET:'Arrêt',SANG_FROID:'Sang-froid'};
 const scNice=a=>SCACC[a]||a.charAt(0)+a.slice(1).toLowerCase().replace(/_/g,'-');
-const SCGRP={phy:['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE'],tec:['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'],men:['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE'],gar:['ARRET','REFLEXES','ANTICIPATION']};
+const SCGRP={phy:['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FRAGILITE'],tec:['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'],men:['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','LOYAUTE','GESTION_MEDIAS','GESTION_FANS'],gar:['ARRET','REFLEXES','ANTICIPATION']};
 async function loadScout(){PROS=[];SV=[];SCO=[];SN=[];const ts=myTeams().filter(id=>isRole('gm',id)||isRole('scout',id));if(!ts.length)return;
  try{PROS=await all('prospects_public','player_id,data','player_id');SV=await all('scout_view','team_id,player_id,data','team_id');const q=encodeURIComponent(ts.map(t=>'"'+String(t).replace(/"/g,'')+'"').join(','));SCO=await all('orders','*','created_at.desc','kind=eq.scout&team_id=in.('+q+')');SN=await all('scout_notes','team_id,player_id,data','player_id').catch(()=>[])}catch(e){}}
 const scMeta=t=>(SV.find(r=>r.team_id===t&&r.player_id==='_meta')||{}).data||{cap:1,scouts:0};
@@ -799,7 +799,7 @@ function scStatHtml(pr,k){const d=pr.data,n=k.n||{},t=hubTeam(),busy=scPend(t).f
 function ficheProspect(pid,repId){const t=hubTeam(),pr=PROS.find(r=>r.player_id===pid);if(!pr)return '<p class="hint">Prospect introuvable.</p>';const d=pr.data,nt=scNote(t,pid),can=scCan(t),bl=[...(d.blocks||[]),'pot'];
  const rep=repId?SCO.find(r=>r.id===repId):null,snap=rep&&((rep.payload||{}).res||{}).snap,k=rep?{s:(snap||{}).s||{},pot:(snap||{}).pot||null}:scKnow(t,pid);
  const Q='<b style="opacity:.5" title="Non repéré">???</b>',V=a=>{const r=k.s&&k.s[a];return r?(r[0]===r[1]?String(r[0]):r[0]+'–'+r[1]):null};
- const row=a=>{const v=V(a);const r=k.s&&k.s[a];return `<div class="fr2"><span>${lbl(a)}</span>${v==null?Q:`<b${heatStyle(Math.round((r[0]+r[1])/2),a==='FRAGILITE')}>${esc(v)}</b>`}</div>`};
+ const row=a=>{const v=V(a);const r=k.s&&k.s[a];return `<div class="fr2"><span>${lbl(a)}</span>${v==null?Q:`<b${r[0]===r[1]?heatStyle(r[0],a==='FRAGILITE'):''}>${esc(v)}</b>`}</div>`};
  const grp=(ti,ks,ex='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${ex}</div>`;
  const tile=(l,tt)=>`<div class="ft" title="${esc(tt)}"><span>${l}</span>${Q}</div>`;
  const chips=[d.age!=null?d.age+' ans':'',d.genome,d.role,d.gender,d.h,d.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
@@ -810,9 +810,9 @@ function ficheProspect(pid,repId){const t=hubTeam(),pr=PROS.find(r=>r.player_id=
  return `<div class="fh" data-pid="${esc(pid)}"><div class="fhl"><div><div class="fn">${esc(d.name)} <small>prospect</small></div><div class="fm">Prospect de draft${nt.star?' · ★ favori':''}${nt.rank?' · rang '+nt.rank:''}</div><div class="chips">${chips}</div></div>
   <div class="fst"><div class="ft"><span>Potentiel</span>${potTxt}</div></div></div><button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>${banner}
   <div class="fk">${tile('Attaque','Finition, Sang-froid, Décision, Agilité…')}${tile('Passe','Passe, Décision, Contrôle, Dextérité…')}${tile('Défense','Plaquage, Force, Interception, Défense…')}${tile('Gardien','Réflexes, Arrêt, Anticipation')}</div>
-  <div class="fa">${grp('Physique',['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE'])}${grp('Technique',['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'])}${grp('Mental',['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE'])}${(d.blocks||[]).includes('gar')?grp('Gardien',['ARRET','REFLEXES','ANTICIPATION']):''}</div>
+  <div class="fa">${grp('Physique',SCGRP.phy)}${grp('Technique',SCGRP.tec)}${grp('Mental',SCGRP.men)}${grp('Gardien',SCGRP.gar)}</div>
   ${busy.length?`<p class="hint" style="color:#e0a030">Mission en cours : ${busy.map(b=>esc(SCBN[b])).join(', ')}.</p>`:''}
-  <div class="fb"><div><h4>Mon carnet <span class="hint" style="text-transform:none">· partagé avec le GM et le recruteur</span></h4>
+  <div class="fb"><div><h4>Mon carnet</h4>
    <div class="row" style="align-items:flex-end;gap:.6rem"><button onclick="scStar('${esc(pid)}')">${nt.star?'★ Favori':'☆ Favori'}</button><label>Rang draft<input type="number" min="1" style="width:4.5rem" value="${nt.rank||''}" onchange="scNoteSet('${esc(pid)}','rank',this.value)"></label></div>
    <label style="display:block;margin-top:.4rem">Note<textarea rows="4" style="width:100%" onchange="scNoteSet('${esc(pid)}','note',this.value)" placeholder="Ce que tu retiens de ce prospect…">${esc(nt.note||'')}</textarea></label></div>
   <div><h4>Mission</h4>${can?`<div class="row" style="align-items:flex-end"><select onchange="SCX['${esc(pid)}']=this.value">${bl.map(b=>`<option value="${b}"${(SCX[pid]||(d.blocks||[])[0])===b?' selected':''}>${b==='pot'?'Évaluer le potentiel':'Scouter : '+SCBN[b]}</option>`).join('')}</select><button class="pri" onclick="scSend('${esc(pid)}').then(()=>scOpen('${esc(pid)}',${rep?`'${esc(repId)}'`:'null'}))">Envoyer en mission</button></div>`:'<p class="hint">Le recruteur désigné de l’équipe lance les missions.</p>'}
@@ -820,7 +820,7 @@ function ficheProspect(pid,repId){const t=hubTeam(),pr=PROS.find(r=>r.player_id=
   <div><h4>Rapports reçus</h4>${hist.map(r=>`<div style="margin:.15rem 0"><a href="#" onclick="scOpen('${esc(pid)}','${esc(r.id)}');return false">${fmt((r.updated_at||r.created_at||'').slice(0,10))} · ${esc(SCBN[(r.payload||{}).block]||'')}</a> <span class="hint">${esc((((r.payload||{}).res)||{}).txt||'')}</span></div>`).join('')||'<p class="hint">Aucun rapport pour le moment.</p>'}</div></div>
   <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur.</p>
   <div class="fz"><button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
-function scOpen(pid,repId){SCREP=repId||null;const e=fiEl();e.dataset.pid=pid;e.innerHTML=ficheProspect(pid,repId||null);e.className='fi show pin';const b=document.getElementById('fibd');if(b)b.className='fibd show';FI.pin=true;e.style.left='';e.style.top=''}
+function scOpen(pid,repId){SCREP=repId||null;const e=fiEl();e.dataset.pid=pid;e.innerHTML=ficheProspect(pid,repId||null);e.className='fi show pin';e.style.width='min(1240px,calc(100vw - 16px))';const b=document.getElementById('fibd');if(b)b.className='fibd show';FI.pin=true;e.style.left='';e.style.top=''}
 function scTabProspects(t){const can=scCan(t),cap=scMeta(t).cap||1,pend=scPend(t);
  const rows=PROS.map(pr=>{const k=scKnow(t,pr.player_id),nt=scNote(t,pr.player_id),d=pr.data,kn=Object.values(k.n||{}).reduce((a,b)=>a+b,0);return {pr,d,k,nt,kn,id:pr.player_id}});
  const roles=[...new Set(rows.map(r=>r.d.role).filter(Boolean))].sort(),gens=[...new Set(rows.map(r=>r.d.genome).filter(Boolean))].sort(),q=SCF.q.toLowerCase();
