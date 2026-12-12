@@ -992,7 +992,7 @@ function wAttr(r,a){if(r.src==='mine'){const q=U.players.find(z=>z.id===r.id);re
 const wMid=v=>v?(v[0]+v[1])/2:null;
 const wFmt=v=>v==null?'<span style="opacity:.5">???</span>':Array.isArray(v)?(v[0]===v[1]?v[0]:v[0]+'–'+v[1]):v;
 function wVal(r,k){return k[0]==='%'||WST.some(x=>x[0]===k)?wStat(r,k):wMid(wAttr(r,k))}
-function wSet(k,v){window['W'+k]=v;draw()}
+function wSet(k,v){if(k==='A0')WA0=v;else if(k==='A1')WA1=v;else if(k==='K')WK=v;else if(k==='MIN')WMIN=v;else if(k==='P')WP=v;else if(k==='MM')WMM=v;draw()}
 const wRow=p=>({id:p.id,src:lgMine(p)?'mine':'x'});
 const wShow=(p,k)=>{const r=wRow(p);return k[0]==='%'||WST.some(x=>x[0]===k)?wFmt(wStat(r,k)==null?null:(k[0]==='%'?wStat(r,k)+' %':wStat(r,k))):wFmt(wAttr(r,k))};
 function vLeague(){const L=lgAll(),mt=myTeams().filter(id=>isRole('gm',id)),q=LQ.toLowerCase();
