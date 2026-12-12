@@ -148,8 +148,8 @@ async function loadPublic(){try{const [t,c,m]=await Promise.all([all('teams','id
   const ss=seasons();if(season==null||!ss.includes(season))season=ss.length?ss[ss.length-1]:null}catch(e){D.err=String(e.message)}}
 async function loadPrivate(){if(!U.tok)return;try{U.roles=await get('/rest/v1/memberships?select=role,team_id');
   const mine=U.roles.some(r=>r.team_id)||U.roles.some(r=>r.role==='mj');
-  if(isRole('gm')){try{const lr=await all('league_public','player_id,team_id,data','player_id');U.pk=lr.filter(r=>r.data.k==='pick').map(r=>({...r.data,id:r.player_id.slice(2),owner:r.team_id||''}));U.lg=lr.filter(r=>r.data.k!=='team'&&r.data.k!=='pick').map(r=>({...r.data,id:r.player_id,team:r.team_id||''}));U.tp=Object.fromEntries(lr.filter(r=>r.data.k==='team').map(r=>[r.player_id.slice(2),r.data]));await loadTrades();await loadNews();await loadEvents()}catch(e){U.lg=[]}}
-  if(mine){const full=isRole('coach')||isRole('gm');const [p,s]=await Promise.all([full?all('players','id,team_id,data','id'):Promise.resolve([]),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
+  if(isRole('gm')||isRole('scout')){try{const lr=await all('league_public','player_id,team_id,data','player_id');U.pk=lr.filter(r=>r.data.k==='pick').map(r=>({...r.data,id:r.player_id.slice(2),owner:r.team_id||''}));U.lg=lr.filter(r=>r.data.k!=='team'&&r.data.k!=='pick').map(r=>({...r.data,id:r.player_id,team:r.team_id||''}));U.tp=Object.fromEntries(lr.filter(r=>r.data.k==='team').map(r=>[r.player_id.slice(2),r.data]))}catch(e){U.lg=[]}if(isRole('gm')){try{await loadTrades();await loadNews();await loadEvents()}catch(e){}}}
+  if(mine){const full=isRole('coach')||isRole('gm')||isRole('scout');const [p,s]=await Promise.all([full?all('players','id,team_id,data','id'):Promise.resolve([]),all('player_state','player_id,data','player_id')]);U.players=p.map(r=>({...r.data,id:r.id,team:r.team_id}));U.state=Object.fromEntries(s.map(r=>[r.player_id,r.data]));
    try{const ts=await all('team_staff','team_id,data','team_id');STAFF=Object.fromEntries(ts.map(r=>[r.team_id,(r.data||{}).members||[]]));syncStaff()}catch(e){}
    U.med=[];if(isRole('medical')){try{const m=await all('medical','player_id,team_id,data','player_id');U.med=m.map(r=>({...r.data,id:r.player_id,team:r.team_id,s:r.data.s||{}}))}catch(e){}}
    if(isRole('gm')){const [c,n]=await Promise.all([all('player_contract','player_id,data','player_id'),all('team_notes','team_id,notes','team_id')]);U.contract=Object.fromEntries(c.map(r=>[r.player_id,r.data]));try{const lc=await all('league_config','id,data','id');if(lc[0]&&lc[0].data)ECO=Object.assign({},ECO_DEF,lc[0].data);const tf=await all('team_finance','team_id,data','team_id');U.fin=Object.fromEntries(tf.map(r=>[r.team_id,r.data||{}]))}catch(e){}U.notes=Object.fromEntries(n.map(r=>[r.team_id,r.notes]))}
@@ -624,7 +624,7 @@ function fiEl(){let e=document.getElementById('fiche');if(!e){e=document.createE
 function fiHide(){clearTimeout(FI.t);FI.pin=false;try{const e=document.getElementById('fiche'),b=document.getElementById('fibd');if(e)e.className='fi';if(b)b.className='fibd'}catch(x){}}
 function fiLeave(){clearTimeout(FI.t);FI.t=setTimeout(()=>{if(!FI.pin)fiHide()},220)}
 function fiShow(kind,id,anchor,pin){clearTimeout(FI.t);if(FI.pin&&!pin)return;const e=fiEl(),b=document.getElementById('fibd');FI.pin=!!pin;e.style.width='';
- e.innerHTML=kind==='u'?fichePub(id):kind==='l'?ficheLg(id):fichePlayer(id);e.className='fi show'+(pin?' pin':'');b.className='fibd'+(pin?' show':'');
+ e.innerHTML=kind==='u'?fichePub(id):kind==='l'?ficheLg(id):fichePlayer(id);e.className='fi show'+(pin?' pin':'');if(kind==='l'&&pin)e.style.width='min(1240px,calc(100vw - 16px))';b.className='fibd'+(pin?' show':'');
  if(!pin&&anchor){const r=anchor.getBoundingClientRect(),w=e.offsetWidth,h=e.offsetHeight,vw=innerWidth,vh=innerHeight;let x=r.right+10;if(x+w>vw-8)x=r.left-w-10;if(x<8)x=Math.max(8,(vw-w)/2);const y=Math.min(Math.max(8,r.top-30),Math.max(8,vh-h-8));e.style.left=x+'px';e.style.top=y+'px'}
  else{e.style.left='';e.style.top=''}
  if(pin){const c=e.querySelector('.fx');if(c)c.focus()}}
@@ -765,7 +765,7 @@ let sub='dash',hubSel=null;
 /* ===== DRAFT / SCOUTING ===== */
 let SCREP=null,PROS=[],SV=[],SCO=[],SN=[],SCX={},scBusy=false,SCT=0,SCS='prospects',SCF={q:'',role:'',gen:'',mode:'all'},SCK={k:'name',d:1},SCSEL=new Set(),SCB='phy';
 function scRef(){SCT=Date.now();loadScout().then(draw)}
-const SCBN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien',pot:'Potentiel'},SCBI={phy:'P',tec:'T',men:'M',gar:'G'};
+const SCBN={phy:'Physique',tec:'Technique',men:'Mental',gar:'Gardien',pot:'Potentiel',sta:'Statistiques'},SCBI={phy:'P',tec:'T',men:'M',gar:'G'};
 const SCACC={AGILITE:'Agilité',RECUPERATION:'Récupération',EQUILIBRE:'Équilibre',DEXTERITE:'Dextérité',CONTROLE:'Contrôle',DECISION:'Décision',REFLEXES:'Réflexes',ARRET:'Arrêt',SANG_FROID:'Sang-froid'};
 const scNice=a=>SCACC[a]||a.charAt(0)+a.slice(1).toLowerCase().replace(/_/g,'-');
 const SCGRP={phy:['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FRAGILITE'],tec:['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'],men:['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','LOYAUTE','GESTION_MEDIAS','GESTION_FANS'],gar:['ARRET','REFLEXES','ANTICIPATION']};
@@ -781,11 +781,11 @@ async function scNoteSet(pid,f,v){const t=hubTeam(),cur=SN.find(r=>r.team_id===t
  try{if(cur){await send('PATCH','/rest/v1/scout_notes?team_id=eq.'+encodeURIComponent(t)+'&player_id=eq.'+encodeURIComponent(pid),{data:d,updated_at:new Date().toISOString()});cur.data=d}else{await send('POST','/rest/v1/scout_notes',{team_id:t,player_id:pid,data:d});SN.push({team_id:t,player_id:pid,data:d})}}catch(e){cmsg='Carnet de notes : '+String(e.message||e)}
  draw();const f2=document.getElementById('fiche');if(f2&&f2.classList.contains('show')&&f2.dataset.pid===pid)f2.innerHTML=ficheProspect(pid,SCREP||null)}
 function scStar(pid){scNoteSet(pid,'star',!scNote(hubTeam(),pid).star)}
-async function scSend(pid,blk){const t=hubTeam(),pr=PROS.find(r=>r.player_id===pid);if(!pr||scBusy||!scCan(t))return 0;blk=blk||SCX[pid]||(pr.data.blocks||['phy'])[0];
- if(blk!=='pot'&&!(pr.data.blocks||[]).includes(blk))return 0;
+async function scSend(pid,blk){const t=hubTeam(),pr=scDesc(pid);if(!pr||scBusy||!scCan(t))return 0;blk=blk||SCX[pid]||pr.blocks[0];
+ if(blk!=='pot'&&!pr.blocks.includes(blk)&&!(blk==='sta'&&!pr.pro))return 0;
  if(scPend(t).length>=(scMeta(t).cap||1)){cmsg='Plafond de missions atteint : attends le prochain lot de rapports.';draw();return 0}
  if(scPend(t).some(r=>(r.payload||{}).pid===pid&&(r.payload||{}).block===blk)){cmsg='Cette mission est déjà en cours.';draw();return 0}
- scBusy=true;let ok=0;try{await send('POST','/rest/v1/orders',{team_id:t,kind:'scout',payload:{pid,name:pr.data.name,block:blk,by:isRole('scout',t)&&!(U.roles.some(x=>x.role==='gm'&&x.team_id===t))?'scout':'gm'}});await loadScout();ok=1;cmsg='Mission lancée : '+pr.data.name+' · '+SCBN[blk]+'. Le rapport arrivera avec le prochain lot.'}catch(e){cmsg=String(e.message||e)}scBusy=false;draw();return ok}
+ scBusy=true;let ok=0;try{await send('POST','/rest/v1/orders',{team_id:t,kind:'scout',payload:{pid,name:pr.name,block:blk,by:isRole('scout',t)&&!(U.roles.some(x=>x.role==='gm'&&x.team_id===t))?'scout':'gm'}});await loadScout();ok=1;cmsg='Mission lancée : '+pr.name+' · '+SCBN[blk]+'. Le rapport arrivera avec le prochain lot.'}catch(e){cmsg=String(e.message||e)}scBusy=false;draw();return ok}
 async function scBulk(){const t=hubTeam(),ids=[...SCSEL];if(!ids.length)return;let n=0,sk=0;for(const id of ids){if(scPend(t).length>=(scMeta(t).cap||1)){sk=ids.length-n;break}if(await scSend(id,SCB))n++;else{sk++}}
  SCSEL.clear();cmsg=n+' mission(s) lancée(s)'+(sk?' · '+sk+' non lancée(s) (plafond atteint, mission déjà en cours ou bloc indisponible)':'')+'.';draw()}
 function scSel(pid,on){on?SCSEL.add(pid):SCSEL.delete(pid);draw()}
@@ -796,30 +796,39 @@ function scStatHtml(pr,k){const d=pr.data,n=k.n||{},t=hubTeam(),busy=scPend(t).f
   const row=SCGRP[b].filter(a=>k.s&&k.s[a]).map(a=>{const [lo,hi]=k.s[a];return `<span style="display:inline-block;margin:.1rem .6rem .1rem 0;white-space:nowrap">${scNice(a)} <b style="color:var(--a,#19e3ff)">${lo===hi?lo:lo+'–'+hi}</b></span>`}).join('');
   return `<div style="margin:.3rem 0"><b>${SCBN[b]}</b> <span class="hint">· ${n[b]} rapport${n[b]>1?'s':''}${n[b]>=4?' · exact':''}${busy.includes(b)?' · mission en cours':''}</span><br>${row}</div>`}).join('')+
   (k.pot?`<div style="margin:.3rem 0"><b>Appréciation du potentiel</b> · <span style="color:#ff2bd6"><b>${esc(k.pot.t)}</b></span> <span class="hint">(estimation du recruteur, ${k.pot.n} rapport${k.pot.n>1?'s':''} · peut être inexacte)</span></div>`:`<div class="hint" style="margin:.15rem 0"><b>Potentiel</b> · inconnu${busy.includes('pot')?' <span style="color:#e0a030">· mission en cours</span>':''}</div>`)}
-function ficheProspect(pid,repId){const t=hubTeam(),pr=PROS.find(r=>r.player_id===pid);if(!pr)return '<p class="hint">Prospect introuvable.</p>';const d=pr.data,nt=scNote(t,pid),can=scCan(t),bl=[...(d.blocks||[]),'pot'];
- const rep=repId?SCO.find(r=>r.id===repId):null,snap=rep&&((rep.payload||{}).res||{}).snap,k=rep?{s:(snap||{}).s||{},pot:(snap||{}).pot||null}:scKnow(t,pid);
+const scDesc=id=>{const pr=PROS.find(r=>r.player_id===id);if(pr)return {...pr.data,id,pro:1,blocks:['phy','tec','men','gar']};const q=(U.lg||[]).find(z=>z.id===id);return q?{...q,id,pro:0,blocks:['phy','tec','men','gar']}:null};
+const scPc=(a,b)=>b?Math.round(100*a/b)+' %':'–';
+function scStatBlock(o){const Q='<b style="opacity:.5">???</b>',fs=(l,v)=>`<div class="fs"><span>${l}</span><b>${v}</b></div>`;if(!o)return '<p class="hint">??? <span style="opacity:.7">(mission « Statistiques »)</span></p>';if(!o.n)return '<p class="hint">Aucun match joué.</p>';
+ return `<div class="fss">${fs('Matchs',o.n)+fs('Buts',o.b)+fs('Passes déc.',o.pd)+fs('Interceptions',o.it)+fs('Contres',o.bk)+fs('Pertes de balle',o.pl)+fs('Courses',o.co+' ('+o.m+' m)')+(o.t==null?fs('Tirs · passes · plaquages…',Q):fs('Tirs (cadrés)',o.t+' ('+scPc(o.tc,o.t)+')')+(o.tf?fs('Arrêts',o.ar+'/'+o.tf+' ('+scPc(o.ar,o.tf)+')'):'')+fs('Passes',o.pr+'/'+o.p+' ('+scPc(o.pr,o.p)+')')+fs('Plaquages',o.pq+'/'+o.pqt+' ('+scPc(o.pq,o.pqt)+')')+fs('Blitz',o.bl+'/'+o.blt+' ('+scPc(o.bl,o.blt)+')')+fs('Dribbles',o.dr+'/'+o.drt+' ('+scPc(o.dr,o.drt)+')'))}</div>`}
+function lgBtn(d){const mine=myTeams().filter(x=>isRole('gm',x));if(d.pro||d.team||!mine.length)return '';return CORD.some(r=>r.status==='pending'&&(r.payload||{}).act==='faoffer'&&r.payload.pid===d.id)?'<span class="hint">Offre en attente du MJ</span>':`<button class="pri" onclick="faOpen('${esc(mine[0])}','${esc(d.id)}')">Proposer un contrat</button>`}
+function ficheProspect(pid,repId){const t=hubTeam(),d=scDesc(pid);if(!d)return '<p class="hint">Joueur introuvable.</p>';const nt=scNote(t,pid),can=scCan(t),bl=[...d.blocks,...(d.pro?[]:['sta']),'pot'];
+ const rep=repId?SCO.find(r=>r.id===repId):null,snap=rep&&((rep.payload||{}).res||{}).snap,k=rep?{s:(snap||{}).s||{},pot:(snap||{}).pot||null,st:(snap||{}).st||null}:scKnow(t,pid);
  const Q='<b style="opacity:.5" title="Non repéré">???</b>',V=a=>{const r=k.s&&k.s[a];return r?(r[0]===r[1]?String(r[0]):r[0]+'–'+r[1]):null};
  const row=a=>{const v=V(a);const r=k.s&&k.s[a];return `<div class="fr2"><span>${lbl(a)}</span>${v==null?Q:`<b${r[0]===r[1]?heatStyle(r[0],a==='FRAGILITE'):''}>${esc(v)}</b>`}</div>`};
- const grp=(ti,ks,ex='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${ex}</div>`;
+ const grp=(ti,ks)=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}</div>`;
  const tile=(l,tt)=>`<div class="ft" title="${esc(tt)}"><span>${l}</span>${Q}</div>`;
+ const tm=d.team?D.teams.find(z=>z.id===d.team):null;
  const chips=[d.age!=null?d.age+' ans':'',d.genome,d.role,d.gender,d.h,d.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
  const hist=SCO.filter(r=>r.team_id===t&&(r.payload||{}).pid===pid&&r.status==='applied').sort((a,b)=>String(b.updated_at||b.created_at).localeCompare(String(a.updated_at||a.created_at))).slice(0,10);
- const potTxt=k.pot?`<span style="color:#ff2bd6"><b>${esc(k.pot.t)}</b></span> <span class="hint">(estimation du recruteur${k.pot.n?', '+k.pot.n+' rapport'+(k.pot.n>1?'s':''):''} · peut être inexacte)</span>`:'<b style="opacity:.5">???</b>';
+ const potTxt=k.pot?`<span style="color:#ff2bd6"><b>${esc(k.pot.t)}</b></span> <span class="hint">(estimation${k.pot.n?', '+k.pot.n+' rapport'+(k.pot.n>1?'s':''):''} · peut être inexacte)</span>`:'<b style="opacity:.5">???</b>';
  const banner=rep?`<p class="hint" style="margin:.3rem 0;padding:.4rem .6rem;border:1px solid #ff2bd6">Rapport du ${fmt((rep.updated_at||rep.created_at||'').slice(0,10))} · ${esc(SCBN[(rep.payload||{}).block]||'')} — ce que ce rapport t’a appris${snap?'':' (détail non conservé pour ce rapport ancien)'}. <a href="#" onclick="scOpen('${esc(pid)}');return false">Voir la fiche actuelle</a></p>`:'';
  const busy=scPend(t).filter(r=>(r.payload||{}).pid===pid).map(r=>(r.payload||{}).block);
- return `<div class="fh" data-pid="${esc(pid)}"><div class="fhl"><div><div class="fn">${esc(d.name)} <small>prospect</small></div><div class="fm">Prospect de draft${nt.star?' · ★ favori':''}${nt.rank?' · rang '+nt.rank:''}</div><div class="chips">${chips}</div></div>
-  <div class="fst"><div class="ft"><span>Potentiel</span>${potTxt}</div></div></div><button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>${banner}
+ const ctT=!d.pro&&d.ct?`<h4 style="margin-top:.8rem">Contrat</h4><p class="hint">Salaire ${esc(money(d.ct.sal))} / an · ${esc(d.ct.left)} an(s) restant(s)</p>`:'';
+ const sIn=k.st?`<span class="hint" style="text-transform:none"> · relevé du ${fmt(k.st.at)}</span>`:'';
+ return `<div class="fh" data-pid="${esc(pid)}"><div class="fhl">${d.team?logo(d.team,'big'):''}<div><div class="fn">${esc(d.name)}${d.num!=null&&d.num!==''?` <small>#${esc(d.num)}</small>`:''}${d.pro?' <small>prospect</small>':''}</div><div class="fm">${d.pro?'Prospect de draft':tm?esc(tm.name)+(d.statut?' · '+esc(d.statut):''):'Agent libre'}${d.nick?` · « ${esc(d.nick)} »`:''}${nt.star?' · ★ favori':''}${nt.rank?' · rang '+nt.rank:''}</div><div class="chips">${chips}</div></div>
+  <div class="fst">${d.pro?'':'<div class="ft"><span>Moral</span>'+Q+'</div><div class="ft"><span>Énergie</span>'+Q+'</div><div class="ft"><span>État</span>'+Q+'</div>'}<div class="ft"><span>Potentiel</span>${potTxt}</div></div></div><button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>${banner}
   <div class="fk">${tile('Attaque','Finition, Sang-froid, Décision, Agilité…')}${tile('Passe','Passe, Décision, Contrôle, Dextérité…')}${tile('Défense','Plaquage, Force, Interception, Défense…')}${tile('Gardien','Réflexes, Arrêt, Anticipation')}</div>
   <div class="fa">${grp('Physique',SCGRP.phy)}${grp('Technique',SCGRP.tec)}${grp('Mental',SCGRP.men)}${grp('Gardien',SCGRP.gar)}</div>
+  ${d.pro?'':`<div class="fb"><div><h4>Statistiques · saison en cours${sIn}</h4>${scStatBlock(k.st&&k.st.cur)}</div><div><h4>Statistiques · toutes saisons</h4>${scStatBlock(k.st&&k.st.all)}</div></div>`}
   ${busy.length?`<p class="hint" style="color:#e0a030">Mission en cours : ${busy.map(b=>esc(SCBN[b])).join(', ')}.</p>`:''}
   <div class="fb"><div><h4>Mon carnet</h4>
    <div class="row" style="align-items:flex-end;gap:.6rem"><button onclick="scStar('${esc(pid)}')">${nt.star?'★ Favori':'☆ Favori'}</button><label>Rang draft<input type="number" min="1" style="width:4.5rem" value="${nt.rank||''}" onchange="scNoteSet('${esc(pid)}','rank',this.value)"></label></div>
-   <label style="display:block;margin-top:.4rem">Note<textarea rows="4" style="width:100%" onchange="scNoteSet('${esc(pid)}','note',this.value)" placeholder="Ce que tu retiens de ce prospect…">${esc(nt.note||'')}</textarea></label></div>
-  <div><h4>Mission</h4>${can?`<div class="row" style="align-items:flex-end"><select onchange="SCX['${esc(pid)}']=this.value">${bl.map(b=>`<option value="${b}"${(SCX[pid]||(d.blocks||[])[0])===b?' selected':''}>${b==='pot'?'Évaluer le potentiel':'Scouter : '+SCBN[b]}</option>`).join('')}</select><button class="pri" onclick="scSend('${esc(pid)}').then(()=>scOpen('${esc(pid)}',${rep?`'${esc(repId)}'`:'null'}))">Envoyer en mission</button></div>`:'<p class="hint">Le recruteur désigné de l’équipe lance les missions.</p>'}
-   <h4 style="margin-top:.8rem">Profil</h4><p class="hint">Tempérament : ???<br>Spécialités : ???</p></div>
+   <label style="display:block;margin-top:.4rem">Note<textarea rows="4" style="width:100%" onchange="scNoteSet('${esc(pid)}','note',this.value)" placeholder="Ce que tu retiens de ce joueur…">${esc(nt.note||'')}</textarea></label></div>
+  <div><h4>Mission</h4>${can?`<div class="row" style="align-items:flex-end"><select onchange="SCX['${esc(pid)}']=this.value">${bl.map(b=>`<option value="${b}"${(SCX[pid]||bl[0])===b?' selected':''}>${b==='pot'?'Évaluer le potentiel':b==='sta'?'Relever les statistiques':'Scouter : '+SCBN[b]}</option>`).join('')}</select><button class="pri" onclick="scSend('${esc(pid)}').then(()=>scOpen('${esc(pid)}',${rep?`'${esc(repId)}'`:'null'}))">Envoyer en mission</button></div>`:'<p class="hint">Le recruteur désigné de l’équipe lance les missions.</p>'}
+   <h4 style="margin-top:.8rem">Profil</h4><p class="hint">Tempérament : ???<br>Spécialités : ???</p>${ctT}</div>
   <div><h4>Rapports reçus</h4>${hist.map(r=>`<div style="margin:.15rem 0"><a href="#" onclick="scOpen('${esc(pid)}','${esc(r.id)}');return false">${fmt((r.updated_at||r.created_at||'').slice(0,10))} · ${esc(SCBN[(r.payload||{}).block]||'')}</a> <span class="hint">${esc((((r.payload||{}).res)||{}).txt||'')}</span></div>`).join('')||'<p class="hint">Aucun rapport pour le moment.</p>'}</div></div>
-  <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur.</p>
-  <div class="fz"><button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
+  <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur et des matchs contre l’équipe du joueur.</p>
+  <div class="fz">${lgBtn(d)}<button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
 function scOpen(pid,repId){SCREP=repId||null;const e=fiEl();e.dataset.pid=pid;e.innerHTML=ficheProspect(pid,repId||null);e.className='fi show pin';e.style.width='min(1240px,calc(100vw - 16px))';const b=document.getElementById('fibd');if(b)b.className='fibd show';FI.pin=true;e.style.left='';e.style.top=''}
 function scTabProspects(t){const can=scCan(t),cap=scMeta(t).cap||1,pend=scPend(t);
  const rows=PROS.map(pr=>{const k=scKnow(t,pr.player_id),nt=scNote(t,pr.player_id),d=pr.data,kn=Object.values(k.n||{}).reduce((a,b)=>a+b,0);return {pr,d,k,nt,kn,id:pr.player_id}});
@@ -850,9 +859,9 @@ function vDraft(){if(Date.now()-SCT>15000){SCT=Date.now();setTimeout(scRef,0)}co
   <div class="hub" style="margin:.4rem 0">${tabs.map(([k,l])=>`<button class="${SCS===k?'on':''}" onclick="SCS='${k}';draw()">${l}</button>`).join('')}</div>
   ${SCS==='rapports'?scTabRapports(t):SCS==='missions'?scTabMissions(t):scTabProspects(t)}</section>`}
 const hubTeam=()=>myTeams()[0];
-function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),me=t.some(id=>isRole('medical',id)),a=[];if(gm)a.push(['dash','Tableau de bord']);if(co||gm)a.push(['effectif','Effectif']);if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(me)a.push(['medical','Médical']);if(gm)a.push(['contrats','Contrats'],['joueurs','Recrutement'],['draft','Scouting'],['trade','Trade'],['journal','Journal']);if(t.some(id=>isRole('scout',id))&&!gm)a.unshift(['draft','Scouting']);if(t.length)a.push(['inbox','Boîte de réception'+(evOpen()?' ('+evOpen()+')':'')]);return a}
+function hubTabs(){const t=myTeams(),co=t.some(id=>isRole('coach',id)),gm=t.some(id=>isRole('gm',id)),me=t.some(id=>isRole('medical',id)),a=[];if(gm)a.push(['dash','Tableau de bord']);if(co||gm)a.push(['effectif','Effectif']);if(co)a.push(['compo','Composition'],['entrainement','Entraînement'],['archives','Archives']);if(me)a.push(['medical','Médical']);if(gm)a.push(['contrats','Contrats'],['joueurs','Recrutement'],['draft','Scouting'],['cmp','Comparatif'],['trade','Trade'],['journal','Journal']);if(t.some(id=>isRole('scout',id))&&!gm)[['draft','Scouting'],['effectif','Effectif'],['joueurs','Recrutement'],['cmp','Comparatif']].forEach(x=>{if(!a.some(y=>y[0]===x[0]))a.push(x)});if(t.length)a.push(['inbox','Boîte de réception'+(evOpen()?' ('+evOpen()+')':'')]);return a}
 function vHub(){const tabs=hubTabs();if(!tabs.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucun module n’est encore disponible pour ton rôle.</p></section>`;if(!tabs.some(x=>x[0]===sub))sub=tabs[0][0];const tc=col(T(hubTeam())),st=tc?`style="--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}"`:'';
- const body={inbox:vInbox,dash:vDash,effectif:()=>vTalk()+vMine()+(isRole('gm',hubTeam())?vMyPicks(hubTeam()):''),compo:vLineup,entrainement:vTrain,archives:vArchives,medical:vMedical,contrats:vContracts,joueurs:vLeague,draft:vDraft,trade:vTrade,journal:vJournal}[sub]();
+ const body={inbox:vInbox,dash:vDash,effectif:()=>vTalk()+vMine()+(isRole('gm',hubTeam())?vMyPicks(hubTeam()):''),compo:vLineup,entrainement:vTrain,archives:vArchives,medical:vMedical,contrats:vContracts,joueurs:vLeague,draft:vDraft,cmp:vWork,trade:vTrade,journal:vJournal}[sub]();
  return `<div class="teamzone" ${st}><div class="hub">${tabs.length>1?tabs.map(([k,l])=>`<button class="${sub===k?'on':''}" onclick="sub='${k}';draw()">${l}</button>`).join(''):''}</div>${body}</div>`}
 function vMine(){const mt=myTeams();if(!mt.length)return `<section class="card"><h2>Mon équipe</h2><p class="hint">Aucune équipe n’est rattachée à ton compte.</p></section>`;
  return mt.map(id=>{const t=T(id),ps=U.players.filter(p=>p.team===id);
@@ -968,27 +977,54 @@ let NEG=null;
 let LQ='',LT='',LF='',LMY=false,LCMP=[],LCV='bars',LCG='notes';
 const lgLvl=id=>0; /* niveau de repérage (0 = aucun) : sera alimenté par le module de recrutement */
 const lgCt=p=>p.ct?`${money(p.ct.sal)} / an · ${p.ct.left} an${p.ct.left>1?'s':''}`:'';
-function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';if(lgMine(p)&&U.players.some(z=>z.id===id))return fichePlayer(id);
- const t=p.team?D.teams.find(z=>z.id===p.team):null,rv=lgRev(p)||{s:{}},V=k=>rv.s&&rv.s[k]!=null?rv.s[k]:null,Q='<b style="opacity:.5" title="Non repéré">???</b>';
- const chips=[p.role,p.team?p.statut:'',p.age!=null?p.age+' ans':'',p.genome,p.gender,p.h,p.w].filter(Boolean).map(z=>`<span class="chip">${esc(z)}</span>`).join('');
- const mine=myTeams().filter(x=>isRole('gm',x)),fa=!p.team;
- const btn=fa&&mine.length?(CORD.some(r=>r.status==='pending'&&(r.payload||{}).act==='faoffer'&&r.payload.pid===id)?'<span class="hint">Offre en attente du MJ</span>':`<button class="pri" onclick="faOpen('${esc(mine[0])}','${esc(id)}')">Proposer un contrat</button>`):'';
- const row=k=>{const v=V(k);return `<div class="fr2"><span>${lbl(k)}</span>${v==null?Q:`<b${heatStyle(v,k==='FRAGILITE')}>${esc(v)}</b>`}</div>`};
- const grp=(ti,ks,ex='')=>`<div class="fg"><h4>${ti}</h4>${ks.map(row).join('')}${ex}</div>`;
- const tile=(l,tt)=>`<div class="ft" title="${esc(tt)}"><span>${l}</span>${Q}</div>`;
- const fs2=(l,v)=>`<div class="fs"><span>${l}</span><b>${v}</b></div>`,ctT=p.ct?fs2('Salaire / an',money(p.ct.sal))+fs2('Années restantes',p.ct.left)+(p.ct.st&&ST_K[p.ct.st]?fs2('Statut',esc(ST_K[p.ct.st])):''):'';
- return `<div class="fh"><div class="fhl">${p.team?logo(p.team,'big'):''}<div><div class="fn">${esc(p.name)}${p.num!=null&&p.num!==''?` <small>#${esc(p.num)}</small>`:''}</div>
-  <div class="fm">${t?esc(t.name):'Agent libre'}${p.nick?` · « ${esc(p.nick)} »`:''}</div><div class="chips">${chips}</div></div></div>
-  <div class="fst"><div class="ft"><span>Moral</span>${Q}</div><div class="ft"><span>Énergie</span>${Q}</div><div class="ft"><span>État</span>${Q}</div></div>
-  <button class="fx" type="button" aria-label="Fermer" onclick="fiHide()">✕</button></div>
-  <div class="fk">${tile('Attaque','Finition, Sang-froid, Décision, Agilité…')}${tile('Passe','Passe, Décision, Contrôle, Dextérité…')}${tile('Défense','Plaquage, Force, Interception, Défense…')}${tile('Gardien','Réflexes, Arrêt, Anticipation')}</div>
-  <div class="fa">${grp('Physique',['FORCE','AGILITE','VITESSE','EQUILIBRE','ENDURANCE','RECUPERATION','RESISTANCE','FRAGILITE'])}${grp('Technique',['FINITION','PASSE','DRIBBLE','CONTROLE','DEXTERITE','PLAQUAGE','INTERCEPTION','DEFENSE'])}${grp('Mental',['PERCEPTION','DECISION','SANG_FROID','INSPIRATION','LEADERSHIP','DISCIPLINE','LOYAUTE','GESTION_MEDIAS','GESTION_FANS'],`<div class="fr2"><span>Mental (calculé)</span>${Q}</div>`)}${grp('Gardien',['ARRET','REFLEXES','ANTICIPATION'])}</div>
-  <div class="fb"><div><h4>Profil</h4><p class="hint">Tempérament : ${rv.temp?esc(rv.temp):'???'}<br>Spécialités : ???</p>${ctT?`<h4>Contrat</h4><div class="fss">${ctT}</div>`:''}</div>
-  <div><h4>Statistiques · saison en cours</h4><p class="hint">???</p></div><div><h4>Statistiques · toutes saisons</h4><p class="hint">???</p></div></div>
-  <p class="hint">Les informations marquées ??? se débloquent au fil des rapports du recruteur.</p>
-  <div class="fz">${btn}<button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
+function ficheLg(id){const p=(U.lg||[]).find(z=>z.id===id);if(!p)return '<p class="hint">Joueur introuvable.</p>';if(lgMine(p)&&U.players.some(z=>z.id===id))return fichePlayer(id);return ficheProspect(id)}
 function faOpen(tid,pid){const p=(U.lg||[]).find(z=>z.id===pid);if(!p||p.team)return;if(U.players.filter(z=>z.team===tid&&!z.retired).length>=ECO.roster){cmsg='Effectif complet ('+ECO.roster+' joueurs) : libère une place (coupe un joueur ou fais un trade) avant de proposer un contrat.';fiHide();draw();return}if(negLock(pid)){cmsg='Négociations rompues avec ce joueur : réessaie dans quelques jours.';fiHide();draw();return}if(CORD.some(r=>r.status==='pending'&&(r.payload||{}).pid===pid&&r.team_id===tid&&['faoffer'].includes((r.payload||{}).act))){cmsg='Une offre est déjà en attente pour ce joueur.';fiHide();draw();return}
  NEG={tid,pid,fa:true,name:p.name,c:{st:'',yrs:Math.min(ECO.durMax,Math.max(ECO.durMin,2)),base:ECO.min,evo:0,opt:'',bonus:[]}};fiHide();draw()}
+
+/* ===== Comparatif (zone de travail recruteur / GM) ===== */
+let WQ='',WSRC='',WR='',WG='',WA0='',WA1='',WK='',WMIN='',WSORT='name',WSD=1,WB=[];
+const WST=[['pd','Passes décisives'],['b','Buts'],['it','Interceptions'],['bk','Contres'],['pl','Pertes de balle'],['n','Matchs'],['%pr','Passes réussies %'],['%tc','Tirs cadrés %'],['%pq','Plaquages réussis %'],['%bl','Blitz réussis %'],['%dr','Dribbles réussis %'],['%ar','Arrêts %']];
+const WAT=Object.keys(AB);
+function wPool(){const t=hubTeam(),R=[];
+ U.players.filter(z=>z.team===t||myTeams().includes(z.team)).forEach(q=>R.push({id:q.id,src:'mine',name:q.name,age:q.age,role:q.role,genome:q.genome,team:q.team}));
+ (PROS||[]).forEach(r=>R.push({id:r.player_id,src:'pro',name:r.data.name,age:r.data.age,role:r.data.role,genome:r.data.genome,team:null}));
+ (U.lg||[]).forEach(q=>{if(!lgMine(q))R.push({id:q.id,src:q.team?'lig':'fa',name:q.name,age:q.age,role:q.role,genome:q.genome,team:q.team})});return R}
+const wSrcL={mine:'Mon effectif',pro:'Prospects',lig:'Ligue',fa:'Agents libres'};
+function wAgg(id){const rows=careerSP(id),T={n:0};FS.forEach(f=>T[f]=0);rows.forEach(r=>{T.n+=r.mj||0;FS.forEach(f=>T[f]+=(r.s||{})[f]||0)});return T.n?T:null}
+function wStat(r,k){let T=null;if(r.src==='mine')T=wAgg(r.id);else{const kn=scKnow(hubTeam(),r.id);T=kn&&kn.st&&kn.st.all;if(T&&!T.n)T=null;if(T&&k[0]==='%'&&T.t==null)return null}
+ if(!T)return null;if(k[0]!=='%')return T[k]==null?null:+T[k];const f={pr:['pr','p'],tc:['tc','t'],pq:['pq','pqt'],bl:['bl','blt'],dr:['dr','drt'],ar:['ar','tf']}[k.slice(1)];return T[f[1]]>0?Math.round(100*T[f[0]]/T[f[1]]):null}
+function wAttr(r,a){if(r.src==='mine'){const q=U.players.find(z=>z.id===r.id);return q&&q.s&&q.s[a]!=null?[+q.s[a],+q.s[a]]:null}
+ const kn=scKnow(hubTeam(),r.id);return (kn.s||{})[a]||null}
+const wMid=v=>v?(v[0]+v[1])/2:null;
+const wFmt=v=>v==null?'<span style="opacity:.5">???</span>':Array.isArray(v)?(v[0]===v[1]?v[0]:v[0]+'–'+v[1]):v;
+function wVal(r,k){return k[0]==='%'||WST.some(x=>x[0]===k)?wStat(r,k):wMid(wAttr(r,k))}
+function wTog(id){const i=WB.indexOf(id);if(i>=0)WB.splice(i,1);else if(WB.length<6)WB.push(id);draw()}
+function wSet(k,v){window['W'+k]=v;draw()}
+function wSrt(k){if(WSORT===k)WSD=-WSD;else{WSORT=k;WSD=k==='name'?1:-1}draw()}
+function vWork(){const P=wPool(),q=WQ.toLowerCase(),mn=WMIN===''?null:+WMIN;
+ let rows=P.filter(r=>(!q||r.name.toLowerCase().includes(q))&&(!WSRC||r.src===WSRC)&&(!WR||r.role===WR)&&(!WG||r.genome===WG)&&(WA0===''||(r.age!=null&&r.age>=+WA0))&&(WA1===''||(r.age!=null&&r.age<=+WA1)));
+ if(WK&&mn!=null)rows=rows.filter(r=>{const v=wVal(r,WK);return v!=null&&v>=mn});
+ const key=WSORT==='name'?null:WSORT,g=r=>key?wVal(r,key):r.name;
+ rows.sort((a,b)=>{const x=g(a),y=g(b);if(x==null&&y==null)return a.name.localeCompare(b.name);if(x==null)return 1;if(y==null)return -1;return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'fr'))*WSD||a.name.localeCompare(b.name)});
+ const roles=[...new Set(P.map(r=>r.role).filter(Boolean))].sort(),gens=[...new Set(P.map(r=>r.genome).filter(Boolean))].sort();
+ const opt=(a,v,l)=>`<option value="${esc(v)}"${a===v?' selected':''}>${esc(l)}</option>`;
+ const shown=WK?[WK]:[];const cols=[['name','Nom'],['src','Source'],['role','Poste'],['age','Âge'],...(WK?[[WK,(WST.find(x=>x[0]===WK)||[0,lbl(WK)])[1]]]:[])];
+ const B=WB.map(id=>P.find(r=>r.id===id)).filter(Boolean);
+ const cmp=B.length?`<div class="card" style="border:1px solid var(--b)"><div class="row" style="justify-content:space-between"><b>Comparaison (${B.length}/6)</b><button onclick="WB=[];draw()">Vider</button></div><div class="wrap"><table class="pt"><tr><th></th>${B.map(r=>`<th class="c">${ibtnW(r)}<br><small>${esc(wSrcL[r.src])}${r.age!=null?' · '+r.age+' ans':''}</small> <a href="#" onclick="wTog('${esc(r.id)}');return false">✕</a></th>`).join('')}</tr>
+ ${[['Poste',r=>r.role||'–'],['Génome',r=>r.genome||'–']].map(([l,f])=>`<tr><td>${l}</td>${B.map(r=>`<td class="c">${esc(f(r))}</td>`).join('')}</tr>`).join('')}
+ <tr><th colspan="${B.length+1}">Évaluation</th></tr>
+ ${WAT.map(a=>{const vs=B.map(r=>wAttr(r,a));if(vs.every(v=>v==null))return '';const best=Math.max(...vs.map(v=>v?wMid(v):-1));return `<tr><td>${lbl(a)}</td>${vs.map(v=>`<td class="c"${v&&wMid(v)===best&&B.length>1?' style="color:#19e3ff;font-weight:700"':''}>${wFmt(v)}</td>`).join('')}</tr>`}).join('')}
+ <tr><th colspan="${B.length+1}">Statistiques</th></tr>
+ ${WST.map(([k,l])=>{const vs=B.map(r=>wStat(r,k));if(vs.every(v=>v==null))return '';const best=Math.max(...vs.map(v=>v==null?-1:v));return `<tr><td>${l}</td>${vs.map(v=>`<td class="c"${v!=null&&v===best&&B.length>1?' style="color:#19e3ff;font-weight:700"':''}>${wFmt(v==null?null:k[0]==='%'?v+' %':v)}</td>`).join('')}</tr>`}).join('')||''}
+ ${!B.some(r=>r.src==='pro')?'':`<tr><td>Potentiel</td>${B.map(r=>{const k=scKnow(hubTeam(),r.id);return `<td class="c">${r.src==='mine'?'–':k.pot?esc(k.pot.t):'<span style="opacity:.5">???</span>'}</td>`}).join('')}</tr>`}
+ </table></div><p class="hint">Valeurs en fourchette = estimation du recruteur ; ??? = pas encore repéré. Les statistiques de ligue se débloquent par missions « Statistiques ».</p></div>`:'';
+ return `<section class="card"><h2 style="margin-top:0">Comparatif · zone de travail</h2><p class="hint">Cherche un joueur, filtre par profil ou par statistique, puis coche jusqu’à 6 joueurs pour les comparer (ton effectif, prospects, joueurs de la ligue). Le tri et le filtre par stat utilisent le milieu de la fourchette connue.</p>
+ <div class="row" style="margin-bottom:.5rem;flex-wrap:wrap"><input placeholder="Recherche…" value="${esc(WQ)}" onchange="wSet('Q',this.value)"><label>Source<select onchange="wSet('SRC',this.value)">${opt(WSRC,'','Toutes')}${Object.entries(wSrcL).map(([k,l])=>opt(WSRC,k,l)).join('')}</select></label><label>Poste<select onchange="wSet('R',this.value)">${opt(WR,'','Tous')}${roles.map(r=>opt(WR,r,r)).join('')}</select></label><label>Génome<select onchange="wSet('G',this.value)">${opt(WG,'','Tous')}${gens.map(r=>opt(WG,r,r)).join('')}</select></label><label>Âge<span><input type="number" style="width:4rem" placeholder="min" value="${esc(WA0)}" onchange="wSet('A0',this.value)"> <input type="number" style="width:4rem" placeholder="max" value="${esc(WA1)}" onchange="wSet('A1',this.value)"></span></label>
+ <label>Critère<select onchange="wSet('K',this.value)">${opt(WK,'','—')}<optgroup label="Évaluation">${WAT.map(a=>opt(WK,a,lbl(a))).join('')}</optgroup><optgroup label="Statistiques">${WST.map(([k,l])=>opt(WK,k,l)).join('')}</optgroup></select></label><label>Minimum<input type="number" style="width:4.5rem" value="${esc(WMIN)}" onchange="wSet('MIN',this.value)"></label></div>
+ ${cmp}<p class="hint">${rows.length} joueur(s).</p>
+ <div class="wrap tall"><table class="pt"><tr><th></th>${cols.map(([k,l])=>`<th onclick="wSrt('${k}')">${esc(l)}${WSORT===k?(WSD>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
+ ${rows.slice(0,300).map(r=>`<tr><td><input type="checkbox" aria-label="Comparer ${esc(r.name)}" ${WB.includes(r.id)?'checked':''} onchange="wTog('${esc(r.id)}')"></td>${cols.map(([k])=>`<td${k==='name'?' class="nm"':' class="c"'}>${k==='name'?ibtnW(r):k==='src'?esc(wSrcL[r.src]):k==='role'?esc(r.role||'–'):k==='age'?(r.age==null?'–':r.age):wFmt(wVal(r,k))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="hint">Aucun joueur.</td></tr>`}</table></div></section>`}
+const ibtnW=r=>r.src==='pro'?`<a href="#" onclick="scOpen('${esc(r.id)}');return false">${esc(r.name)}</a>`:esc(r.name)+' '+ibtn(r.src==='mine'?'':'l',r.id,r.name);
 function vLeague(){const L=U.lg||[],mt=myTeams().filter(id=>isRole('gm',id)),q=LQ.toLowerCase();
  const rows=L.filter(p=>(!q||(p.name+' '+(p.nick||'')).toLowerCase().includes(q))&&(!LT||(LT==='_fa'?!p.team:p.team===LT))&&(!LF||p.role===LF)&&(LMY||!lgMine(p))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const tms=[...new Set(L.map(p=>p.team).filter(Boolean))],roles=[...new Set(L.map(p=>p.role).filter(Boolean))].sort();
@@ -1163,8 +1199,8 @@ async function loadNews(){try{NEWS=await all('league_news','*','created_at.desc'
 function vJournal(){const ic={trade:'⇄',info:'•'};return `<section class="card"><h2 style="margin-top:0">Journal de la ligue</h2><p class="hint">Les informations qui concernent toute la ligue : trades validés par le MJ, etc.</p>
  ${NEWS.map(n=>`<div style="display:grid;grid-template-columns:auto 1fr auto;gap:.7rem;padding:.55rem .2rem;border-bottom:1px solid rgba(25,227,255,.15);align-items:baseline"><span style="color:var(--b);font-family:var(--dp)">${ic[n.kind]||'•'}</span><span style="font-size:1.02rem">${esc(n.text)}</span><small class="hint">${fmt(String(n.created_at).slice(0,10))}</small></div>`).join('')||'<p class="hint">Rien à signaler pour l’instant.</p>'}</section>`}
 let LSK='name',LSD=1;
-const lgMine=p=>p.team&&myTeams().some(t=>isRole('gm',t)&&t===p.team);
-const lgRev=p=>{if(lgMine(p)){const q=U.players.find(z=>z.id===p.id);if(q&&q.s){const c=mk(q,refDate);return {s:{...q.s,_T:Math.round(c.iT),_P:Math.round(c.iP),_D:Math.round(c.iD),_G:Math.round(c.iG),_M:Math.round(mntOf(q))},temp:q.temp}}}return (U.rev||{})[p.id]||null}; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
+const lgMine=p=>p.team&&myTeams().some(t=>(isRole('gm',t)||isRole('scout',t))&&t===p.team);
+const lgRev=p=>{if(lgMine(p)){const q=U.players.find(z=>z.id===p.id);if(q&&q.s){const c=mk(q,refDate);return {s:{...q.s,_T:Math.round(c.iT),_P:Math.round(c.iP),_D:Math.round(c.iD),_G:Math.round(c.iG),_M:Math.round(mntOf(q))},temp:q.temp}}}{const k=scKnow(hubTeam(),p.id);if(!k||!k.s)return null;const s={};Object.keys(k.s).forEach(a=>{const r=k.s[a];s[a]=Math.round((r[0]+r[1])/2)});return {s}}}; /* valeurs révélées par le repérage : {s:{ATTR:val},temp} — vide tant que le module de recrutement n’existe pas */
 function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?r.s[k]:''};
  const pub=[{k:'name',l:'Nom',t:1,g:p=>p.name,cls:'nm'},{k:'team',l:'Équipe',t:1,g:p=>p.team?tn(p.team):'Agent libre'},{k:'role',l:'Rôle',t:1,g:p=>p.role||''},{k:'genome',l:'Génome',t:1,g:p=>p.genome||''},{k:'statut',l:'Statut',t:1,g:p=>p.team?p.statut||'':''},{k:'age',l:'Âge',t:0,g:p=>p.age==null?'':+p.age},
   {k:'tai',l:'Taille (cm)',t:0,g:p=>{const n=parseFloat(String(p.h||'').replace(',','.'));return isNaN(n)?'':n<3?Math.round(n*100):n}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const n=parseFloat(String(p.w||'').replace(',','.'));return isNaN(n)?'':n}},
@@ -1174,7 +1210,7 @@ function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?
 function lgSort(k){if(LSK===k)LSD=-LSD;else{LSK=k;LSD=(lgCols().find(c=>c.k===k)||{}).t?1:-1}draw()}
 function lgTable(rows,mt,pend){const all=lgCols(),cols=all.filter(c=>!c.hid||colOn(c)),sc=all.find(c=>c.k===LSK)||all[0];
  rows=[...rows].sort((x,y)=>{const a=sc.g(x),b=sc.g(y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return (x.name||'').localeCompare(y.name||'');if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||(x.name||'').localeCompare(y.name||''))*LSD});
- const cell=(c,p)=>{const v=c.g(p);if(c.hid)return v===''&&lgMine(p)?'<td class="c">–</td>':v===''?`<td class="c" title="Non repéré" style="opacity:.45">???</td>`:`<td class="c"${heatStyle(v,c.k==='s_FRAGILITE')}>${esc(v)}</td>`;
+ const cell=(c,p)=>{const v=c.g(p);if(c.hid)return v===''&&lgMine(p)?'<td class="c">–</td>':v===''?`<td class="c" title="Non repéré" style="opacity:.45">???</td>`:(()=>{const a=c.k.slice(2),rg=!lgMine(p)&&(scKnow(hubTeam(),p.id).s||{})[a];return rg&&rg[0]!==rg[1]?`<td class="c">${rg[0]}–${rg[1]}</td>`:`<td class="c"${heatStyle(v,c.k==='s_FRAGILITE')}>${esc(v)}</td>`})();
   let h=v===''?'–':c.k==='csal'?esc(money(v)):esc(v);if(c.k==='name')h=`<input type="checkbox" title="Comparer" aria-label="Comparer ${esc(p.name)}" ${LCMP.includes(p.id)?'checked':''} onchange="lgCmp('${esc(p.id)}')" style="margin-right:.35rem">`+ibtn('l',p.id,p.name)+h+(!p.team&&mt.length?(pend.includes(p.id)?' <small>(offre en attente)</small>':` <button class="pri" style="margin-left:.4rem;padding:.1rem .45rem;font-size:.78em" onclick="faOpen('${esc(mt[0])}','${esc(p.id)}')">Proposer un contrat</button>`):'');if(c.k==='team'&&p.team)h=dot(p.team)+h;if(c.k==='team'&&!p.team)h='<i>Agent libre</i>';return `<td class="${c.cls||''}">${h}</td>`};
  return `<div class="row cgs"><span class="hint" style="margin:0">Colonnes :</span>${CGL.filter(([g])=>!['etat','txt'].includes(g)).map(([g,l])=>`<button class="${CG[g]===0?'':'on'}" onclick="togCG('${g}')">${l}</button>`).join('')}</div>
  <p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. Les colonnes d’évaluation sont <b>???</b> tant que le joueur n’est pas repéré ; elles se débloquent au fil des rapports du recruteur, et ne sont alors triables que pour les joueurs déjà repérés.</p>
