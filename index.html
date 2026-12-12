@@ -687,7 +687,7 @@ function fichePub(id){if(SP==null){loadSP().then(()=>{const e=document.getElemen
   <div class="fz"><button onclick="fiHide()">Fermer</button><span class="hint">Échap pour fermer</span></div>`}
 
 /* ---------- Stats publiques ---------- */
-let SP=null,sAll=false,sTab='j',sSea=null,sPh='rs',sTm='',sQ='',ssk=3,ssd=-1,sAvg=false,tsk=1,tsd=-1;
+let sFc='',sFmin='',sFmj='',SP=null,sAll=false,sTab='j',sSea=null,sPh='rs',sTm='',sQ='',ssk=3,ssd=-1,sAvg=false,tsk=1,tsd=-1;
 async function loadSP(){if(SP&&DIR)return;SP=SP||[];try{const [a,b]=await Promise.all([all('stat_players','*','id'),all('roster','player_id,team_id,data','player_id')]);SP=a;DIR=b.map(r=>({id:r.player_id,team:r.team_id,...r.data}))}catch(e){D.err='Statistiques indisponibles : '+e.message;DIR=DIR||[]}draw()}
 const pctC=c=>/^%/.test(c[0]),cntC=i=>i>=3&&i<=27&&!pctC(COLS[i]);
 const spRows=()=>(SP||[]).filter(r=>(sSea==='all'||r.season===+sSea)&&(sPh==='all'||r.phase===sPh)&&(!sTm||sTm==='__free'||r.team_id===sTm));
@@ -702,10 +702,12 @@ function vStatsHead(){const ss=[...new Set([...(SP||[]).map(r=>r.season),...D.ma
  <label>Saison<select onchange="sSea=this.value;draw()"><option value="all" ${sSea==='all'?'selected':''}>Toutes les saisons</option>${ss.map(x=>`<option value="${x}" ${String(x)===String(sSea)?'selected':''}>Saison ${x}</option>`).join('')}</select></label>
  <label>Phase<select onchange="sPh=this.value;draw()">${[['rs','Saison régulière'],['po','PlayOffs'],['all','Tout']].map(([k,l])=>`<option value="${k}" ${sPh===k?'selected':''}>${l}</option>`).join('')}</select></label>
  ${sTab==='j'?`<label>Équipe<select onchange="sTm=this.value;draw()"><option value="">Toutes</option><option value="__free" ${sTm==='__free'?'selected':''}>Agents libres</option>${D.teams.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(t=>`<option value="${esc(t.id)}" ${t.id===sTm?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><input placeholder="Rechercher un joueur…" value="${esc(sQ)}" onchange="sQ=this.value;draw()" style="align-self:flex-end">`:''}
+
+ ${sTab==='j'?`<label>Filtrer sur<select onchange="sFc=this.value;draw()"><option value="">—</option>${COLS.map((c,i)=>i>=2?`<option value="${i}"${sFc===String(i)?' selected':''}>${esc(c[0])}</option>`:'').join('')}</select></label><label>Minimum<input type="number" style="width:4.5rem" value="${esc(sFmin)}" onchange="sFmin=this.value;draw()"></label><label>Matchs min.<input type="number" min="0" style="width:4rem" value="${esc(sFmj)}" onchange="sFmj=this.value;draw()"></label>`:''}
  ${sTab==='j'?`<label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" ${sAll?'checked':''} onchange="sAll=this.checked;draw()">Inclure les joueurs sans match</label>`:''}
  <label style="flex-direction:row;align-items:center;gap:.4rem"><input type="checkbox" ${sAvg?'checked':''} onchange="sAvg=this.checked;draw()">Moyennes par match</label></div>
  <div class="tabs" style="margin-top:.8rem"><button class="${sTab==='j'?'on':''}" onclick="sTab='j';draw()">Joueurs</button><button class="${sTab==='e'?'on':''}" onclick="sTab='e';draw()">Équipes</button></div>`}
-function vStatsP(){const rows=aggPlayers(),sc=ssk;
+function vStatsP(){const rows=aggPlayers().filter(p=>(sFmj===''||p.mj>=+sFmj)&&(sFc===''||sFmin===''||(v=>typeof v==='number'&&v>=+sFmin)(valC(+sFc,p)))),sc=ssk;
  rows.sort((x,y)=>{const a=valC(sc,x),b=valC(sc,y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return 0;if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||x.name.localeCompare(y.name))*ssd});
  return vStatsHead()+`<p class="hint">${rows.length} joueur(s). Clique sur un en-tête pour trier. ${sAvg?'Valeurs par match joué.':'Cumuls sur la période choisie.'}</p>
  <div class="wrap tall"><table class="pt sk"><tr>${COLS.map((c,i)=>`<th class="${i===0?'nm':''}" onclick="ssd=(ssk===${i}?-ssd:(${i}<2?1:-1));ssk=${i};draw()">${esc(c[0])}${ssk===i?(ssd>0?' ▲':' ▼'):''}</th>`).join('')}</tr>
@@ -1177,7 +1179,7 @@ function lgCols(){const R=(k)=>p=>{const r=lgRev(p);return r&&r.s&&r.s[k]!=null?
   {k:'tai',l:'Taille (cm)',t:0,g:p=>{const n=parseFloat(String(p.h||'').replace(',','.'));return isNaN(n)?'':n<3?Math.round(n*100):n}},{k:'poi',l:'Poids (kg)',t:0,g:p=>{const n=parseFloat(String(p.w||'').replace(',','.'));return isNaN(n)?'':n}},
   {k:'csal',l:'Salaire / an',t:0,g:p=>p.ct?p.ct.sal:''},{k:'cleft',l:'Années restantes',t:0,g:p=>p.ct?p.ct.left:''}];
  const hid=[{k:'cT',l:'Attaque',g:R('_T')},{k:'cP',l:'Passe',g:R('_P')},{k:'cD',l:'Déf.',g:R('_D')},{k:'cG',l:'Gardien',g:R('_G')},{k:'mnt',l:'Mental',g:R('_M')},...Object.keys(AB).map(k=>({k:'s_'+k,l:lbl(k),g:R(k)}))].map(c=>({...c,t:0,hid:1,heat:1}));
- const crit=WK?[{k:'crit',l:(WST.find(x=>x[0]===WK)||[0,lbl(WK)])[1],t:0,g:p=>wVal(wRow(p),WK)}]:[];return [...pub.slice(0,6),...crit,...pub.slice(6),...hid]}
+ const crit=WK?[{k:'crit',l:(WST.find(x=>x[0]===WK)||[0,lbl(WK)])[1],t:0,g:p=>wVal(wRow(p),WK)}]:[];return [...pub,...hid]}
 function lgSort(k){if(LSK===k)LSD=-LSD;else{LSK=k;LSD=(lgCols().find(c=>c.k===k)||{}).t?1:-1}draw()}
 function lgTable(rows,mt,pend){const all=lgCols(),cols=all.filter(c=>!c.hid||colOn(c)),sc=all.find(c=>c.k===LSK)||all[0];
  rows=[...rows].sort((x,y)=>{const a=sc.g(x),b=sc.g(y),ea=a===''||a==null,eb=b===''||b==null;if(ea&&eb)return (x.name||'').localeCompare(y.name||'');if(ea)return 1;if(eb)return -1;const q=typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'fr',{numeric:true});return (q||(x.name||'').localeCompare(y.name||''))*LSD});
