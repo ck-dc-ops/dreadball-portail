@@ -119,6 +119,7 @@ ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}ul.log 
 .pt{font-size:.85rem}.pt th,.pt td{padding:.28rem .4rem}.pt th{line-height:1.15;white-space:normal;min-width:3.4rem}.pt td.nm,.pt th.nm{min-width:9rem;white-space:nowrap}
 .cross{color:#ff3b3b;font-weight:900}.ar{font-style:normal;font-size:.7em;margin-left:.3rem}.ar.up{color:#4be08a}.ar.dn{color:#ff5b4b}.chg{display:inline-block;padding:0 .35rem;border:1px solid var(--ln);border-radius:3px;font:600 .75rem var(--mo);margin:0 .2rem .2rem 0;white-space:nowrap}.chg.up{color:#4be08a;border-color:#2a7a4a}.chg.dn{color:#ff7b6b;border-color:#8a3a30}
 .mdc{display:flex;flex-direction:column;gap:.35rem;min-width:240px}.mdc label{display:flex;flex-direction:column;gap:.15rem;font-size:.8rem}.mdc .chk{flex-direction:row;align-items:center;gap:.4rem}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#05070c}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--sb,#19e3ff) 30%,#0b111a);border:1px solid var(--sb,#19e3ff)}::-webkit-scrollbar-thumb:hover{background:var(--sb,#19e3ff)}::-webkit-scrollbar-corner{background:#05070c}@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--sb,#19e3ff) #05070c}}
 </style></head><body>
 <header><h1>DREAD<b>BALL</b><small>PORTAIL · LIGUE</small></h1><nav id="nav"></nav><span class="who" id="who"></span></header>
 <main id="app"></main>
@@ -1431,6 +1432,7 @@ function draw(){const logged=!!U.tok,tabs=[['accueil','Accueil'],['classement','
  if(logged&&myTeams().length)tabs.push(['equipe','Mon équipe'+(evOpen()?' ('+evOpen()+')':'')]);
  tabs.push([logged?'compte':'connexion',logged?'Compte':'Connexion']);
  const tc=logged&&myTeams().length?col(T(hubTeam())):'',tcs=tc?`--a:${tc};--tt:${lum(tc)>.3?'#06080c':'#fff'}`:'';
+ document.documentElement.style.setProperty('--sb',tab==='equipe'&&tc?tc:'');
  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''} ${k==='equipe'&&tc?'mine':''}" ${k==='equipe'&&tc?`style="${tcs}"`:''} onclick="tab='${k}';openTeam=null;draw()">${l}</button>`).join('');
  document.getElementById('who').textContent=logged?`${U.name||''}${U.roles.length?' · '+[...new Set(U.roles.map(r=>r.role))].join('/'):''}`:'';
  let h='';if(D.err)h+=`<section class="card"><p class="err"><b>${esc(D.err)}</b></p><button onclick="init()">Réessayer</button></section>`;
